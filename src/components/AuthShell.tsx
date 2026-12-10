@@ -265,7 +265,7 @@ export function AuthShell({ mode }: { mode: "login" | "register" }) {
               </h2>
               <p className="mt-2 text-[13px] text-ink-3">
                 {isLogin
-                  ? "使用学号登录，继续你的校园接力"
+                  ? "使用学号登录，登录后一年内保持登录状态"
                   : "用户名允许重名，学号唯一并作为登录账号"}
               </p>
 

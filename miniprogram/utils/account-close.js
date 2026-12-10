@@ -17,6 +17,46 @@
  */
 const { clearSession } = require("./session");
 const api = require("./api");
+const session = require("./session");
+const storage = require("./storage");
+const { KEYS } = storage;
+
+function localCloseState(studentId) {
+    const ops = storage.get(KEYS.ops, {}) || {};
+    const runningTasks = Object.values(ops.acceptances || {}).filter((row) => row.acceptorId === studentId && !row.endType).length;
+    const pendingAppeals = Object.values(ops.submittedAppeals || {}).filter((row) => row.appellantId === studentId && row.status === "PENDING").length;
+    const pendingContacts = Object.values(ops.contactRequests || {}).filter((row) => row.targetId === studentId && row.status === "PENDING").length;
+    const blockers = [];
+    if (runningTasks)
+        blockers.push("有进行中的委托");
+    if (pendingAppeals)
+        blockers.push("有待处理的申诉");
+    if (pendingContacts)
+        blockers.push("有待处理的联系方式申请");
+    return { canClose: blockers.length === 0, blockers, runningTasks, pendingAppeals, pendingContacts };
+}
+
+function clearLocalAccount(studentId) {
+    const registry = storage.get(KEYS.registry, {}) || {};
+    delete registry[studentId];
+    storage.set(KEYS.registry, registry);
+    const ops = storage.get(KEYS.ops, {}) || {};
+    for (const row of Object.values(ops.reviews || {})) {
+        if (row.reviewerId === studentId)
+            delete row.content;
+    }
+    for (const [id, row] of Object.entries(ops.submittedAppeals || {})) {
+        if (row.appellantId === studentId)
+            delete ops.submittedAppeals[id];
+    }
+    for (const [id, row] of Object.entries(ops.contactRequests || {})) {
+        if (row.requesterId === studentId || row.targetId === studentId)
+            delete ops.contactRequests[id];
+    }
+    storage.set(KEYS.ops, ops);
+    storage.remove("session");
+    clearSession();
+}
 /**
  * 检查某账号当前是否可以注销。
  * @param studentId 学号（账户主码）
@@ -24,24 +64,30 @@ const api = require("./api");
  */
 function checkCloseAccount(studentId) {
     const account = require("./store").readState().account;
-    return account?.student_id === studentId && account.close_state
-        ? account.close_state
-        : { canClose: true, blockers: [], runningTasks: 0, pendingAppeals: 0 };
+    if ((account === null || account === void 0 ? void 0 : account.student_id) === studentId && account.close_state)
+        return account.close_state;
+    return localCloseState(studentId);
 }
 /**
  * 执行注销。
  * 清除：账号资料、登录态、评价内容、联系方式申请留言、申诉补充说明。
  * 保留：已完成委托、接单记录、信誉流水（按保存期限由服务端处理）。
  */
-async function closeAccount(studentId) {
-    if (!studentId) return { ok: false, error: "未登录" };
-    try {
-        await api.post("/me/close", {});
-        clearSession();
+function closeAccount(studentId) {
+    if (!studentId)
+        return { ok: false, error: "未登录" };
+    const state = checkCloseAccount(studentId);
+    if (!state.canClose)
+        return { ok: false, error: state.blockers.join("；") };
+    if (!session.getToken()) {
+        clearLocalAccount(studentId);
         return { ok: true };
-    } catch (error) { return { ok: false, error: error.message }; }
+    }
+    return api.post("/me/close", {}).then(() => {
+        clearLocalAccount(studentId);
+        return { ok: true };
+    }).catch((error) => ({ ok: false, error: error.message }));
 }
-
 module.exports = {
     checkCloseAccount,
     closeAccount,

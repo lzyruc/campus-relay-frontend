@@ -27,6 +27,10 @@ Page({
     data: {
         /* 顶部 */
         unread: 0,
+        campus: "zhongguancun",
+        campusLabel: "人大 · 中关村校区",
+        pickupPlaceholder: "例如：明德楼、品园宿舍",
+        deliveryPlaceholder: "选择校内目的地",
         showPrivacy: false,
         /* 导航栏尺寸（状态栏 / 胶囊按钮） */
         nav: {},
@@ -77,6 +81,13 @@ Page({
         applyNav(this);
     },
     async onShow() {
+        const campus = wx.getStorageSync("campus-relay.campus") || "zhongguancun";
+        this.setData({
+            campus: campus,
+            campusLabel: campus === "tongzhou" ? "人大 · 通州校区" : "人大 · 中关村校区",
+            pickupPlaceholder: campus === "tongzhou" ? "例如：远见公寓、公共教学区" : "例如：明德楼、品园宿舍",
+            deliveryPlaceholder: campus === "tongzhou" ? "例如：综合服务中心、图书馆" : "选择校内目的地",
+        });
         await refreshData();
         this.refresh();
         applyNav(this);
@@ -91,10 +102,11 @@ Page({
     /** 刷新数据 */
     refresh() {
         const user = users.currentUser();
-        const all = store.listTasks();
+        const all = store.listTasks().filter((task) => (task.campus || "zhongguancun") === this.data.campus);
         /* 按分类筛选 */
         const filtered = all.filter((t) => {
-            if (!view.canAcceptTask(t, store.acceptanceOf(t.id))) return false;
+            if (!view.canAcceptTask(t, store.acceptanceOf(t.id)))
+                return false;
             if (this.data.category === "全部")
                 return true;
             const names = (t.items || []).join(",");
@@ -173,7 +185,7 @@ Page({
     onSearchInput(e) {
         const q = e.detail.value || "";
         /* 用统一的地点评分搜索（大小写不敏感，名称 / 别名 / 类型 / 描述） */
-        const results = searchLocations(q).slice(0, 8);
+        const results = searchLocations(q, this.data.campus).slice(0, 8);
         this.setData({ q: q, searchResults: results });
     },
     onSearchPick(e) {
@@ -228,10 +240,12 @@ Page({
         if (extra.errandType)
             p.push("errandType=" + encodeURIComponent(extra.errandType));
         p.push("service=" + (extra.service || this.data.service));
+        p.push("campus=" + this.data.campus);
         /* URL 之外再存一份，防止“未登录 → 去登录 → 返回发布页”时
            onLoad 不再执行、参数丢失，导致发布页看起来是空的 */
         try {
             wx.setStorageSync("campus-relay.publishPrefill", {
+                campus: this.data.campus,
                 pickupId: this.data.pickup ? this.data.pickup.id : 0,
                 deliveryId: this.data.delivery ? this.data.delivery.id : 0,
                 service: extra.service || this.data.service,
@@ -251,6 +265,28 @@ Page({
     },
     onGoHall() {
         wx.switchTab({ url: "/pages/hall/hall" });
+    },
+    /** 校区切换 —— 中关村 / 通州 */
+    onCampusTap() {
+        const that = this;
+        wx.showActionSheet({
+            itemList: ["人大 · 中关村校区", "人大 · 通州校区"],
+            success(res) {
+                const campus = res.tapIndex === 1 ? "tongzhou" : "zhongguancun";
+                try {
+                    wx.setStorageSync("campus-relay.campus", campus);
+                }
+                catch (e) { }
+                that.setData({
+                    campus: campus,
+                    campusLabel: campus === "tongzhou" ? "人大 · 通州校区" : "人大 · 中关村校区",
+                    pickupPlaceholder: campus === "tongzhou" ? "例如：远见公寓、公共教学区" : "例如：明德楼、品园宿舍",
+                    deliveryPlaceholder: campus === "tongzhou" ? "例如：综合服务中心、图书馆" : "选择校内目的地",
+                    pickup: null,
+                    delivery: null,
+                }, () => that.refresh());
+            },
+        });
     },
     onGoMessages() {
         wx.navigateTo({ url: "/pages/messages/messages" });

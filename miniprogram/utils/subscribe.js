@@ -29,6 +29,7 @@ const TEMPLATES = {
 };
 /** 通知类别 → 模板 key 的映射（把 15 种通知归并到 5 个模板） */
 const KIND_TO_TEMPLATE = {
+    SYSTEM: "ORDER",
     /* ① 订单进度 */
     TASK_ACCEPTED: "ORDER",
     TASK_ACCEPTED_SELF: "ORDER",

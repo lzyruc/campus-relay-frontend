@@ -19,6 +19,9 @@ import { useCurrentAccount } from "@/lib/use-current-account";
 import { useSession } from "@/lib/auth";
 import { useLiveOps } from "@/lib/live-ops";
 import { useNow } from "@/lib/use-now";
+import { CampusTag } from "@/components/CampusTag";
+import { CampusSwitcher } from "@/components/CampusSwitcher";
+import { useCampus } from "@/lib/use-campus";
 
 /* ============================================================
    我的接力 —— 真实 TaskAcceptance 驱动的接单看板
@@ -41,9 +44,12 @@ export function MyRelay() {
   const { acceptancesOfStudent } = useLiveOps();
   const studentId = account?.studentId ?? "";
   const me = account?.student ?? null;
+  const [campus] = useCampus();
 
   const { active, done } = useMemo(() => {
-    const mine = studentId ? acceptancesOfStudent(studentId) : [];
+    const mine = (studentId ? acceptancesOfStudent(studentId) : []).filter(
+      (a) => (getTask(a.taskId)?.campus ?? "zhongguancun") === campus,
+    );
     const act: Acceptance[] = [];
     const dn: Acceptance[] = [];
     for (const a of mine) {
@@ -53,7 +59,7 @@ export function MyRelay() {
     const byTime = (x: Acceptance, y: Acceptance) =>
       (x.acceptedAt || "").localeCompare(y.acceptedAt || "");
     return { active: act.sort(byTime), done: dn.sort(byTime).reverse() };
-  }, [studentId, acceptancesOfStudent]);
+  }, [studentId, acceptancesOfStudent, campus]);
 
   const [tab, setTab] = useState<"active" | "done">("active");
   const [sel, setSel] = useState<number | null>(null);
@@ -64,7 +70,9 @@ export function MyRelay() {
   const task: RelayTask | undefined = currentAcc ? getTask(currentAcc.taskId) : undefined;
 
   const stats = useMemo(() => {
-    const all = studentId ? acceptancesOfStudent(studentId) : [];
+    const all = (studentId ? acceptancesOfStudent(studentId) : []).filter(
+      (a) => (getTask(a.taskId)?.campus ?? "zhongguancun") === campus,
+    );
     const completed = all.filter((a) => a.endType === "COMPLETED");
     const earned = completed.reduce((sum, a) => sum + (getTask(a.taskId)?.reward ?? 0), 0);
     const onTime = completed.filter((a) => {
@@ -78,7 +86,7 @@ export function MyRelay() {
       earned,
       onTimeRate: completed.length ? Math.round((onTime / completed.length) * 100) : 0,
     };
-  }, [studentId, acceptancesOfStudent]);
+  }, [studentId, acceptancesOfStudent, campus]);
 
   /* 未登录 */
   if (!user) {
@@ -139,7 +147,8 @@ export function MyRelay() {
               My relay board · {studentId}
               {me ? ` · ${me.name}` : ""}            </div>
           </div>
-          <div className="flex gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <CampusSwitcher compact onChange={() => setSel(null)} />
             {(["active", "done"] as const).map((k) => (
               <button
                 key={k}
@@ -200,6 +209,7 @@ export function MyRelay() {
                       <div className="min-w-0">
                         <div className="font-mono-ui text-[9.5px] tracking-[0.16em] text-ink-3">
                           {t.code} · ACC {a.id}
+                          <CampusTag campus={t.campus} className="ml-2" />
                         </div>
                         <div className="mt-1 truncate font-sans text-[14.5px]">{t.title}</div>
                         {!a.endType && isPastDeadline(t, now) && (
@@ -289,6 +299,7 @@ export function MyRelay() {
 
           <div className="relative h-[260px] overflow-hidden border border-ink/15 sm:h-[340px] xl:sticky xl:top-20 xl:h-[calc(100svh-11rem)]">
             <CampusMap
+              campus={task?.campus ?? campus}
               pickupId={task?.pickupId}
               deliveryId={task?.deliveryId}
               showRoute

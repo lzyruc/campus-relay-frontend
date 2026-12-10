@@ -75,6 +75,7 @@ Page({
             const acc = store.acceptanceOf(t.id);
             const d = view.decorateTask(t, acc);
             d.code = store.codeOf(t.id);
+            d.campusLabel = (t.campus || 'zhongguancun') === 'tongzhou' ? '通州' : '中关村';
             d.fromName = d.pickupName || "—";
             d.toName = d.deliveryName || "—";
             d.acceptedAt = "";
@@ -100,6 +101,7 @@ Page({
             const d = view.decorateTask(task || fallback, a);
             d.id = a.taskId;
             d.code = store.codeOf(a.taskId);
+            d.campusLabel = (task && task.campus === 'tongzhou') ? '通州' : '中关村';
             d.fromName = d.pickupName || "—";
             d.toName = d.deliveryName || "—";
             d.acceptedAt = a.acceptedAt;

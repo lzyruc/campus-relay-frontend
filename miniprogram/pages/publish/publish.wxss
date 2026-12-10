@@ -544,3 +544,10 @@
   flex-direction: column;
   gap: 10px;
 }
+
+/* 校区切换 */
+.pb-campus-row {
+    display: flex;
+    align-items: center;
+    padding: 4px 16px 6px;
+}

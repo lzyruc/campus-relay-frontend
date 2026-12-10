@@ -54,6 +54,9 @@
         >{{item.label}}</view>
       </view>
     </scroll-view>
+    <view class="hall-campus-row">
+      <view class="m-chip on" bindtap="onCampusTap">{{campusLabel}} ▾</view>
+    </view>
   </view>
 
   <!-- ============ 筛选面板 ============ -->
@@ -116,6 +119,7 @@
   <view wx:if="{{view === 'map'}}" class="hall-map-wrap">
     <view class="hall-map-card">
       <campus-map
+        campus="{{campus}}"
         show-bubbles="{{true}}"
         zone-counts="{{zoneCounts}}"
         highlight-zone="{{selectedZone}}"
@@ -129,7 +133,7 @@
   <view class="hall-list">
     <view wx:if="{{tasks.length === 0}}" class="m-empty">
       <view class="m-empty-title">这一片暂时没有单子</view>
-      <view class="m-empty-sub">换个区域或者放宽报酬条件试试。气泡越大，说明那一带现在越缺人手。</view>
+      <view class="m-empty-sub">{{campus === 'tongzhou' ? '通州校区已经接入地图，暂时还没有委托。可以从发布页发布第一单。' : '换个区域或者放宽报酬条件试试。气泡越大，说明那一带现在越缺人手。'}}</view>
       <view class="m-btn m-btn-red-soft hall-empty-btn" bindtap="onClearFilters">清除筛选</view>
     </view>
 
@@ -147,6 +151,7 @@
             <view class="hall-task-title-row">
               <text class="hall-task-title">{{item.title}}</text>
               <text class="m-tag hall-state-tag {{item.tone}}">{{item.stateLabel}}</text>
+              <text class="m-tag m-tag-gray">{{item.campusLabel}}</text>
             </view>
 
             <view class="m-task-route">

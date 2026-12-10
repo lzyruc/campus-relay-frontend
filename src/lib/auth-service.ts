@@ -14,10 +14,10 @@ export async function login(loginId: string, password: string): Promise<AuthResu
   const username = loginId.trim();
   if (!username || !password) return { ok: false, error: "请输入账号和密码" };
   try {
-    try { return await signIn(username, password, "student"); }
+    try { return await signIn(username, password, "admin"); }
     catch (error) {
       if (!(error instanceof ApiError) || error.code !== "INVALID_CREDENTIALS") throw error;
-      return await signIn(username, password, "admin");
+      return await signIn(username, password, "student");
     }
   } catch (error) { return { ok: false, error: errorText(error) }; }
 }

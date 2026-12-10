@@ -1,24 +1,27 @@
 /* Wire format shared by the two clients. */
 const pad = (id) => String(id).padStart(6, "0");
 const stamp = (value) => {
-    if (!value) return "";
+    if (!value)
+        return "";
     const millis = Date.parse(value);
     return Number.isFinite(millis) ? new Date(millis + 28800000).toISOString().slice(0, 19).replace("T", " ") : "";
 };
 const toIso = (value) => {
-    if (!value) return null;
+    if (!value)
+        return null;
     const text = value.trim();
     return /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?$/.test(text)
         ? text.replace(" ", "T") + (text.length === 16 ? ":00" : "") + "+08:00" : text;
 };
 function taskFromApi(row, zone = "", media = (image) => image.file_path) {
-    const items = (row.package?.items || []).map((item) => {
+    var _a, _b, _c, _d;
+    const items = (((_a = row.package) === null || _a === void 0 ? void 0 : _a.items) || []).map((item) => {
         const images = (item.images || []).map(media).filter(Boolean);
         return { id: item.item_id, name: item.name, category: item.category, count: item.quantity,
             desc: item.description || "", detail: item.location_detail || "", tags: (item.precautions || "").split("、").filter(Boolean),
             images, photos: images };
     });
-    return { id: row.task_id, code: "CR—" + pad(row.task_id), publisherId: row.publisher_id,
+    return { id: row.task_id, code: "CR—" + pad(row.task_id), publisherId: row.publisher_id, campus: row.campus || "zhongguancun",
         title: row.title, desc: row.description || "", reward: row.reward,
         pickupId: row.pickup_location_id, deliveryId: row.delivery_location_id,
         pickupDetail: row.pickup_detail || "", deliveryDetail: row.delivery_detail || "",
@@ -26,8 +29,8 @@ function taskFromApi(row, zone = "", media = (image) => image.file_path) {
         availableFrom: stamp(row.available_from), deadline: stamp(row.deadline),
         status: row.status, expiryReason: row.expiry_reason || null, activeAcceptanceId: row.active_acceptance_id,
         canceledAt: stamp(row.canceled_at), cancelReason: row.cancel_reason || "",
-        packageName: row.package?.package_name || "", zone, items,
-        category: items[0]?.category || "其他", tags: items[0]?.tags || [] };
+        packageName: ((_b = row.package) === null || _b === void 0 ? void 0 : _b.package_name) || "", zone, items,
+        category: ((_c = items[0]) === null || _c === void 0 ? void 0 : _c.category) || "其他", tags: ((_d = items[0]) === null || _d === void 0 ? void 0 : _d.tags) || [] };
 }
 function acceptanceFromApi(row, media = (image) => image.file_path) {
     return { id: row.acceptance_id, taskId: row.task_id, acceptorId: row.acceptor_id,
@@ -39,7 +42,8 @@ function acceptanceFromApi(row, media = (image) => image.file_path) {
 }
 function locationFromApi(row) {
     return { id: row.location_id, name: row.name, lon: row.longitude, lat: row.latitude, type: row.location_type,
-        desc: row.description || "", aliases: row.aliases || [], openTaskCount: row.open_task_count || 0 };
+        desc: row.description || "", aliases: row.aliases || [], openTaskCount: row.open_task_count || 0,
+        campus: row.campus || "zhongguancun", zone: row.zone || undefined };
 }
 function appealFromApi(row) {
     return { id: row.appeal_id, appellantId: row.appellant_id, taskId: row.task_id, targetTransactionId: null,
@@ -69,9 +73,11 @@ function contactRequests(state, tasks, acceptances) {
         const taskId = Number(taskKey);
         const task = tasksById.get(taskId);
         const acceptance = active.get(taskId);
-        if (!task || !acceptance) continue;
+        if (!task || !acceptance)
+            continue;
         for (const [direction, row] of [["incoming", contact.incoming], ["outgoing", contact.outgoing]]) {
-            if (!row) continue;
+            if (!row)
+                continue;
             all.push({ id: acceptance.id * 2 + (direction === "incoming" ? 1 : 0),
                 acceptanceId: acceptance.id, taskId, requesterId: row.requester_id,
                 targetId: row.requester_id === task.publisherId ? acceptance.acceptorId : task.publisherId,
@@ -81,11 +87,12 @@ function contactRequests(state, tasks, acceptances) {
     return all;
 }
 function publishPayload(input) {
-    return { title: input.title.trim(), description: input.description || null, reward: Number(input.reward),
+    return { campus: input.campus === "tongzhou" ? "tongzhou" : "zhongguancun",
+        title: input.title.trim(), description: input.description || null, reward: Number(input.reward),
         pickup_location_id: Number(input.pickupId), delivery_location_id: Number(input.deliveryId),
         pickup_detail: input.pickupDetail, delivery_detail: input.deliveryDetail,
         available_from: toIso(input.availableFrom), deadline: toIso(input.deadline),
-        items: input.items.map((item) => ({ name: item.name, category: item.category, quantity: item.count || 1,
+        items: input.items.map((item) => ({ item_id: item.serverId || undefined, name: item.name, category: item.category, quantity: item.count || 1,
             description: item.desc || null, precautions: (item.tags || []).join("、") || null })) };
 }
 module.exports = { taskFromApi, acceptanceFromApi, locationFromApi, appealFromApi, reviewFromApi, contactRequests, publishPayload, notificationFromApi, adjustmentFromApi, stamp };

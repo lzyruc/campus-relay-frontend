@@ -6,9 +6,13 @@
  *
  * 交互：双指捏合缩放 / 单指拖动平移 / 点击片区气泡筛选
  */
-const { ZONE_CIRCLES, BUILDINGS, ROADS, GREEN, WATER, LABELS } = require("../../utils/map-geo");
+const GEO_ZHONGGUANCUN = require("../../utils/map-geo");
+const GEO_TONGZHOU = require("../../utils/map-geo-tongzhou");
 const { MAP_W, MAP_H, ZONES, buildingColor, zoneColor, GREEN_FILL, GREEN_STROKE, PITCH_FILL, PITCH_STROKE, WATER_FILL, WATER_STROKE, PAPER, INK } = require("../../utils/map-style");
-const { project } = require("../../utils/config");
+const { projectFor } = require("../../utils/config");
+const CAMPUS_ZONES = function (campus) {
+    return ZONES.filter(function (z) { return (z.campus || "zhongguancun") === campus; });
+};
 const { LOCATIONS } = require("../../utils/map-locations");
 const ZOOM_MIN = 1;
 const ZOOM_MAX = 6;
@@ -28,6 +32,8 @@ Component({
         compact: { type: Boolean, value: false },
         /** 地图高度（px）；传 0 表示按宽度 × 1000/700 自适应 */
         height: { type: Number, value: 0 },
+        /** 校区：中关村 / 通州 */
+        campus: { type: String, value: "zhongguancun" },
     },
     data: {
         zoomLabel: "100%",
@@ -39,6 +45,7 @@ Component({
     },
     lifetimes: {
         attached() {
+            this.geo = this.data.campus === "tongzhou" ? GEO_TONGZHOU : GEO_ZHONGGUANCUN;
             this.view = { zoom: 1, panX: 0, panY: 0 };
             this.ready = false;
             this.cssW = 0;
@@ -70,10 +77,13 @@ Component({
         },
     },
     observers: {
-        "pickupId, deliveryId, showRoute, zoneCounts, highlightZone": function () {
+        "campus, pickupId, deliveryId, showRoute, zoneCounts, highlightZone": function () {
+            this.geo = this.data.campus === "tongzhou" ? GEO_TONGZHOU : GEO_ZHONGGUANCUN;
             this.syncDashFlow();
-            if (this.ready)
+            if (this.ready) {
+                this.computeGates();
                 this.draw();
+            }
         },
     },
     methods: {
@@ -155,11 +165,12 @@ Component({
         /** 计算校门坐标 */
         computeGates() {
             const gates = [];
-            GATE_IDS.forEach((id) => {
+            const gateIds = this.data.campus === "zhongguancun" ? GATE_IDS : [];
+            gateIds.forEach((id) => {
                 const l = LOCATIONS.find((x) => x.id === id);
                 if (!l)
                     return;
-                const q = project(l.lon, l.lat, MAP_W, MAP_H);
+                const q = projectFor(this.data.campus, l.lon, l.lat, MAP_W, MAP_H);
                 gates.push({ id: id, name: l.name.replace("中国人民大学", ""), x: q.x, y: q.y });
             });
             this.setData({ gatePts: gates });
@@ -262,7 +273,7 @@ Component({
         drawZones() {
             const ctx = this.ctx;
             const hi = this.data.highlightZone;
-            ZONE_CIRCLES.forEach((z) => {
+            this.geo.ZONE_CIRCLES.forEach((z) => {
                 const zc = zoneColor(z.k);
                 const dim = hi && hi !== z.k ? 0.45 : 1;
                 const c = this.toScreen(z.x, z.y);
@@ -287,7 +298,7 @@ Component({
         },
         drawWater() {
             const ctx = this.ctx;
-            WATER.forEach((w) => {
+            this.geo.WATER.forEach((w) => {
                 this.strokePath(ctx, w.d, true);
                 ctx.fillStyle = WATER_FILL;
                 ctx.fill();
@@ -298,7 +309,7 @@ Component({
         },
         drawGreen() {
             const ctx = this.ctx;
-            GREEN.forEach((g) => {
+            this.geo.GREEN.forEach((g) => {
                 this.strokePath(ctx, g.d, true);
                 ctx.fillStyle = g.k ? PITCH_FILL : GREEN_FILL;
                 ctx.fill();
@@ -312,7 +323,7 @@ Component({
             ctx.lineCap = "round";
             ctx.lineJoin = "round";
             ctx.strokeStyle = "rgba(32,44,42,0.24)";
-            ROADS.forEach((r) => {
+            this.geo.ROADS.forEach((r) => {
                 this.strokePath(ctx, r.d, false);
                 ctx.lineWidth = Math.max(0.6, r.w);
                 ctx.stroke();
@@ -320,7 +331,7 @@ Component({
         },
         drawBuildings() {
             const ctx = this.ctx;
-            BUILDINGS.forEach((b) => {
+            this.geo.BUILDINGS.forEach((b) => {
                 const bc = buildingColor(b.c);
                 this.strokePath(ctx, b.d, true);
                 ctx.fillStyle = bc.fill;
@@ -346,7 +357,7 @@ Component({
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
             ctx.lineJoin = "round";
-            LABELS.forEach((l, labelIndex) => {
+            this.geo.LABELS.forEach((l, labelIndex) => {
                 /* 初始视图只画一半注记，避免字叠在一起；
                    放大到 1.4 倍后全部显示。 */
                 if (scale < 1.4 && labelIndex % 2 === 1)
@@ -395,8 +406,8 @@ Component({
             const dl = LOCATIONS.find((l) => l.id === this.data.deliveryId);
             if (!pk || !dl)
                 return;
-            const a = project(pk.lon, pk.lat, MAP_W, MAP_H);
-            const b = project(dl.lon, dl.lat, MAP_W, MAP_H);
+            const a = projectFor(this.data.campus, pk.lon, pk.lat, MAP_W, MAP_H);
+            const b = projectFor(this.data.campus, dl.lon, dl.lat, MAP_W, MAP_H);
             const dx = b.x - a.x;
             const dy = b.y - a.y;
             const len = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -446,7 +457,7 @@ Component({
             if (this.data.pickupId) {
                 const l = LOCATIONS.find((x) => x.id === this.data.pickupId);
                 if (l) {
-                    const q = project(l.lon, l.lat, MAP_W, MAP_H);
+                    const q = projectFor(this.data.campus, l.lon, l.lat, MAP_W, MAP_H);
                     const p = this.toScreen(q.x, q.y);
                     ctx.beginPath();
                     ctx.arc(p.x, p.y, 15, 0, Math.PI * 2);
@@ -468,7 +479,7 @@ Component({
             if (this.data.deliveryId) {
                 const l = LOCATIONS.find((x) => x.id === this.data.deliveryId);
                 if (l) {
-                    const q = project(l.lon, l.lat, MAP_W, MAP_H);
+                    const q = projectFor(this.data.campus, l.lon, l.lat, MAP_W, MAP_H);
                     const p = this.toScreen(q.x, q.y);
                     ctx.beginPath();
                     ctx.arc(p.x, p.y, 12, 0, Math.PI * 2);
@@ -493,8 +504,8 @@ Component({
             const ctx = this.ctx;
             const counts = this.data.zoneCounts || {};
             const hi = this.data.highlightZone;
-            ZONES.forEach((z) => {
-                const pos = project(z.lon, z.lat, MAP_W, MAP_H);
+            CAMPUS_ZONES(this.data.campus).forEach((z) => {
+                const pos = projectFor(this.data.campus, z.lon, z.lat, MAP_W, MAP_H);
                 const count = counts[z.key] || 0;
                 const r = count > 0 ? 12 + Math.min(count, 6) * 2.4 : 9;
                 const zc = zoneColor(z.key);
@@ -634,9 +645,10 @@ Component({
             const x = clientX - this.rect.left;
             const y = clientY - this.rect.top;
             const counts = this.data.zoneCounts || {};
-            for (let i = 0; i < ZONES.length; i++) {
-                const z = ZONES[i];
-                const pos = project(z.lon, z.lat, MAP_W, MAP_H);
+            const zones = CAMPUS_ZONES(this.data.campus);
+            for (let i = 0; i < zones.length; i++) {
+                const z = zones[i];
+                const pos = projectFor(this.data.campus, z.lon, z.lat, MAP_W, MAP_H);
                 const count = counts[z.key] || 0;
                 const r = count > 0 ? 12 + Math.min(count, 6) * 2.4 : 9;
                 const p = this.toScreen(pos.x, pos.y);

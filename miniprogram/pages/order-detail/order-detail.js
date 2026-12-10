@@ -46,6 +46,7 @@ Page({
         review: null,
         state: "",
         stateLabel: "",
+        campusLabel: "中关村",
         stateTone: "",
         /* 展示数据 */
         items: [],
@@ -116,7 +117,8 @@ Page({
         this.refresh();
     },
     async refresh() {
-        if (!this.data.taskId) return;
+        if (!this.data.taskId)
+            return;
         await refreshData(this.data.taskId);
         const task = store.getTask(this.data.taskId);
         if (!task) {
@@ -296,6 +298,7 @@ Page({
             review: review,
             state: d.state,
             stateLabel: d.stateLabel,
+            campusLabel: (d.campus || "zhongguancun") === "tongzhou" ? "通州" : "中关村",
             stateTone: d.stateTone,
             items: items,
             events: events,

@@ -178,7 +178,7 @@ inst.view.zoom = 1;
 ctxCalls = [];
 inst.data.pickupId = 59;
 inst.data.deliveryId = 60;
-def.observers["pickupId, deliveryId, showRoute, zoneCounts, highlightZone"].call(inst);
+def.observers["campus, pickupId, deliveryId, showRoute, zoneCounts, highlightZone"].call(inst);
 assert(ctxCalls.length > 0, "属性变化后自动重绘");
 
 /* 路线绘制 */
@@ -208,6 +208,16 @@ inst.data.showBubbles = true;
 inst.data.zoneCounts = { "中关村": 3 };
 const hit = inst.hitZone(0, 0);
 assert(hit === null || typeof hit === "string", "命中检测可用");
+
+/* 通州校区：切换 campus 后应加载第二套几何数据并重绘 */
+inst.data.campus = "tongzhou";
+inst.data.pickupId = 105;
+inst.data.deliveryId = 115;
+ctxCalls = [];
+def.observers["campus, pickupId, deliveryId, showRoute, zoneCounts, highlightZone"].call(inst);
+assert(inst.geo && inst.geo.BUILDINGS.length > 0, "通州校区几何数据已加载");
+assert(inst.geo.LABELS.some((l) => /远见|公教|图书馆/.test(l.n)), "通州校区注记存在");
+assert(ctxCalls.length > 100, `通州校区绘制指令充足（${ctxCalls.length}）`);
 
 console.log(failed ? `\n✗ ${failed} 项失败` : "\n✓ 地图组件全部通过");
 process.exit(failed ? 1 : 0);

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CampusMap } from "@/components/CampusMap";
+import { CampusTag } from "@/components/CampusTag";
 import {
   ACCEPTANCES,
   getLocation,
@@ -138,6 +139,8 @@ export default function MobileOrderDetail({ task: initialTask }: { task: RelayTa
   const acceptorConfirmed = !!acc?.acceptorConfirmedAt;
   const publisherConfirmed = !!acc?.publisherConfirmedAt;
   const beforePickup = !!activeAcc && task.status === "ACCEPTED" && !expired && !pickedUp;
+  const canPublisherCancelUnaccepted =
+    isPublisher && !activeAcc && task.status === "OPEN" && !expired;
   const canDeliver = isAcceptor && task.status === "PICKED_UP" && pickedUp && !acceptorConfirmed;
   const canAcceptorConfirm = canDeliver && !!activeAcc?.hasDeliveryEvidence;
   const canAcceptorWithdraw = isAcceptor && beforePickup;
@@ -206,7 +209,7 @@ export default function MobileOrderDetail({ task: initialTask }: { task: RelayTa
     );
   };
 
-  /* 发布人取消委托（接单后取消） */
+  /* 发布人取消委托（含尚未接单与接单后尚未取物） */
   const onCancelTask = async () => {
     if (!myId) {
       setNotice({ kind: "err", text: "请先登录" });
@@ -215,7 +218,12 @@ export default function MobileOrderDetail({ task: initialTask }: { task: RelayTa
     const res = await cancelTask(task.id, myId);
     setNotice(
       res.ok
-        ? { kind: "ok", text: "已取消该委托，接单结束，信誉分 −5" }
+        ? {
+            kind: "ok",
+            text: activeAcc
+              ? "已取消该委托，本次接单结束，信誉分 −5"
+              : "已取消该委托，未接单取消不扣信誉分",
+          }
         : { kind: "err", text: res.error },
     );
   };
@@ -328,6 +336,7 @@ export default function MobileOrderDetail({ task: initialTask }: { task: RelayTa
           <div className="flex items-center gap-2">
             <span className="font-mono text-[11px] text-white/70">{task.code}</span>
             <span className="m-tag !bg-white/20 !text-white">{ORDER_STATE_LABEL[state]}</span>
+            <CampusTag mini campus={task.campus} />
             {expired && state !== "COMPLETED" && (
               <span className="m-tag !bg-white/20 !text-white">已过截止时间</span>
             )}
@@ -441,10 +450,41 @@ export default function MobileOrderDetail({ task: initialTask }: { task: RelayTa
           </div>
         </div>
 
+        {/* 联系方式交换 —— 放在路线与地图之间，减少手机端滚动距离 */}
+        {myId && acc && (
+          <div className="px-4 pt-3">
+            <ContactExchange
+              taskId={task.id}
+              requesterId={myId}
+              targetId={acc.acceptorId === myId ? task.publisherId : acc.acceptorId}
+              targetName={
+                acc.acceptorId === myId
+                  ? getStudent(task.publisherId)?.name
+                  : getStudent(acc.acceptorId)?.name
+              }
+              compact
+              onNotice={(kind, text) => setNotice({ kind, text })}
+            />
+          </div>
+        )}
+
+        {/* 我需要处理的联系方式申请 */}
+        {myId && (
+          <div className="px-4 pt-3">
+            <ContactRequestInbox
+              requesterId={myId}
+              compact
+              mini
+              onNotice={(kind, text) => setNotice({ kind, text })}
+            />
+          </div>
+        )}
+
         {/* 地图 —— 可双指缩放、单指拖动；手势不会带动页面上下滚动 */}
         <div className="m-section !mt-3 !p-0">
           <div className="aspect-[1000/700] w-full">
             <CampusMap
+              campus={task.campus ?? "zhongguancun"}
               pickupId={task.pickupId}
               deliveryId={task.deliveryId}
               showRoute
@@ -722,37 +762,6 @@ export default function MobileOrderDetail({ task: initialTask }: { task: RelayTa
           </div>
         )}
 
-        {/* 联系方式交换 —— 隐私信息需要对方同意才解锁
-            发布人与接单人是双向的：谁都可以向对方申请。 */}
-        {myId && acc && (
-          <div className="px-4 pt-3">
-            <ContactExchange
-              taskId={task.id}
-              requesterId={myId}
-              targetId={acc.acceptorId === myId ? task.publisherId : acc.acceptorId}
-              targetName={
-                acc.acceptorId === myId
-                  ? getStudent(task.publisherId)?.name
-                  : getStudent(acc.acceptorId)?.name
-              }
-              compact
-              onNotice={(kind, text) => setNotice({ kind, text })}
-            />
-          </div>
-        )}
-
-        {/* 我需要处理的联系方式申请 */}
-        {myId && (
-          <div className="px-4 pt-3">
-            <ContactRequestInbox
-              requesterId={myId}
-              compact
-              mini
-              onNotice={(kind, text) => setNotice({ kind, text })}
-            />
-          </div>
-        )}
-
         {/* 发起申诉 —— 登录后即可提交 */}
         {user && myId && participated && (
           <div className="px-4 pt-3">
@@ -916,9 +925,27 @@ export default function MobileOrderDetail({ task: initialTask }: { task: RelayTa
           </Link>
           {!activeAcc ? (
             isPublisher ? (
-              <span className="m-btn m-btn-ghost flex-1 pointer-events-none opacity-60">
-                {state === "UNACCEPTED" ? "等待接单人" : ORDER_STATE_LABEL[state]}
-              </span>
+              canPublisherCancelUnaccepted ? (
+                <>
+                  <Link
+                    href={`/mobile/publish?edit=${task.id}`}
+                    className="m-btn m-btn-red-soft flex-1"
+                  >
+                    修改委托
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={onCancelTask}
+                    className="m-btn m-btn-ghost flex-1"
+                  >
+                    取消委托
+                  </button>
+                </>
+              ) : (
+                <span className="m-btn m-btn-ghost flex-1 pointer-events-none opacity-60">
+                  {state === "UNACCEPTED" ? "等待接单人" : ORDER_STATE_LABEL[state]}
+                </span>
+              )
             ) : canAccept ? (
               <button type="button" onClick={onAccept} className="m-btn m-btn-red flex-1">
                 我要接这一单

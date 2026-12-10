@@ -65,7 +65,7 @@ const NAV = [
 ];
 
 /** 只有管理员才看得到的入口 */
-const ADMIN_NAV = [{ label: "管理台", en: "Admin", href: "/admin" }];
+const ADMIN_NAV = [{ label: "管理控制台", en: "Console", href: "/admin" }];
 
 export function Nav({
   variant = "light",
@@ -127,7 +127,7 @@ export function Nav({
                 }`}
               />
               <Link
-                href={user.role === "admin" ? "/admin" : "/account"}
+                href="/account"
                 className={`hidden items-center gap-2 rounded-xs border px-3 py-2 transition-colors sm:flex ${
                   dark
                     ? "border-paper/30 hover:border-paper hover:bg-paper hover:text-ink"
@@ -235,7 +235,7 @@ export function Nav({
               {user ? (
                 <>
                   <Link
-                    href={user.role === "admin" ? "/admin" : "/account"}
+                    href="/account"
                     onClick={() => setOpen(false)}
                     className="flex flex-1 items-center gap-2.5 py-2"
                   >

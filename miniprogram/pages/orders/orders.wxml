@@ -72,6 +72,7 @@
           <view class="ord-task-head">
             <text class="ord-task-title">{{item.title}}</text>
             <text class="m-tag {{item.stateTone}}">{{item.stateLabel}}</text>
+            <text class="m-tag m-tag-gray">{{item.campusLabel}}</text>
           </view>
 
           <view class="m-task-route ord-route">

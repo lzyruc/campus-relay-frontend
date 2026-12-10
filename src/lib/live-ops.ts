@@ -136,8 +136,8 @@ function requireAcceptance(taskId: number, allowEnded = false) {
   if (!row) throw new Error("当前没有可操作的接单记录");
   return row.id;
 }
-function post(path: string, body = {}) {
-  return api(path, { body, write: true });
+function post<T = Record<string, never>>(path: string, body = {}) {
+  return api<T>(path, { body, write: true });
 }
 function orderChange(taskId: number, action: string, reason?: string) {
   return perform(action + ":" + taskId, taskId, async () => {
@@ -217,6 +217,13 @@ export function adjustCredit(id: string, delta: number, reason: string, _operato
   return perform("credit:" + id, undefined, async () => {
     await post("/admin/credit-adjustments", { student_id: id, delta, reason });
     return {};
+  });
+}
+
+export function broadcastSystemMessage(title: string, body: string) {
+  return perform("system-message", undefined, async () => {
+    const result = await post<{ sent_to: number }>("/admin/system-messages", { title, body });
+    return { sentTo: result.sent_to };
   });
 }
 

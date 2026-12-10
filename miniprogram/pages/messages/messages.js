@@ -59,7 +59,8 @@ Page({
     async onShow() {
         clearInterval(this.noticeTimer);
         this.noticeTimer = setInterval(() => {
-            if (users.currentUser()) store.refresh().then(() => this.refresh()).catch(() => {});
+            if (users.currentUser())
+                store.refresh().then(() => this.refresh()).catch(() => { });
         }, 20000);
         await refreshData();
         applyNav(this);

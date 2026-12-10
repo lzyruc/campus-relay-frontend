@@ -10,6 +10,7 @@ import { useSafeBack } from "@/lib/nav-helpers";
 import { APPEAL_STATUS_TEXT, APPEAL_STATUS_TONE, TX_TYPE_TEXT } from "@/lib/constants";
 import { AppealCenterComposer } from "@/components/AppealComposer";
 import { CreditAdmin } from "@/components/CreditAdmin";
+import { SystemMessageAdmin } from "@/components/SystemMessageAdmin";
 import { LoadMore } from "@/components/LoadMore";
 import { useLoadMore } from "@/lib/use-load-more";
 import { MSection } from "../shell";
@@ -124,7 +125,7 @@ export default function MobileAppeal() {
         ))}
       </div>
 
-      <div className="mx-auto max-w-[520px]">
+      <div className="mx-auto w-full min-w-0 max-w-[520px]">
         {/* 发起申诉 —— 管理员与普通用户都可以提交 */}
         <div className="px-4 pt-3">
           {user && myId ? (
@@ -301,7 +302,8 @@ export default function MobileAppeal() {
 
         {/* 管理员：信誉分管理 */}
         {user?.role === "admin" && (
-          <div className="px-4 py-3">
+          <div className="space-y-3 px-4 py-3">
+            <SystemMessageAdmin compact />
             <CreditAdmin operatorId={user.studentId ?? user.id} compact />
           </div>
         )}

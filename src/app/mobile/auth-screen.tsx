@@ -53,7 +53,7 @@ export default function MobileAuth({ mode = "login" }: { mode?: "login" | "regis
           </div>
           <button
             type="button"
-            onClick={() => router.push(user.role === "admin" ? "/admin" : "/mobile/mine")}
+            onClick={() => router.push("/mobile/mine")}
             className="m-btn m-btn-red m-btn-block mt-8"
           >
             继续浏览
@@ -124,6 +124,11 @@ export default function MobileAuth({ mode = "login" }: { mode?: "login" | "regis
         <div className="text-center">
           <div className="text-[20px] font-semibold tracking-tight">校园接力</div>
           <div className="mt-1 text-[12.5px] text-[#999]">Campus Relay · 人大中关村校区</div>
+          {isLogin && (
+            <div className="mt-1 text-[11px] text-[#aaa]">
+              登录后一年内保持登录，主动退出时清除
+            </div>
+          )}
         </div>
 
         {/* 登录 / 注册 切换 */}

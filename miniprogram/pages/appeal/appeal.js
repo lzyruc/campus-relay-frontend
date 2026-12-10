@@ -74,6 +74,7 @@ Page({
     },
     /** 重新载入全部数据（申诉列表 / 详情 / 信誉分管理） */
     reload() {
+        var _a;
         const user = users.currentUser();
         const isAdmin = user ? users.isAdmin(user.id) : false;
         const profiles = users.allProfiles();
@@ -109,9 +110,9 @@ Page({
             selectedId: picked ? picked.id : null,
             taskOptions,
             taskIndex: selected ? taskOptions.indexOf(selected) : -1,
-            taskId: this.data.taskLocked ? this.data.taskId : selected?.id ?? null,
+            taskId: this.data.taskLocked ? this.data.taskId : (_a = selected === null || selected === void 0 ? void 0 : selected.id) !== null && _a !== void 0 ? _a : null,
             taskCode: linked ? store.codeOf(linked.id) : this.data.taskLocked ? store.codeOf(this.data.taskId) : "",
-            taskTitle: linked?.title || "",
+            taskTitle: (linked === null || linked === void 0 ? void 0 : linked.title) || "",
         });
         if (isAdmin)
             this.refreshCreditUsers();
@@ -178,7 +179,10 @@ Page({
             evidence: this.data.evidence,
             taskId: this.data.taskId,
         });
-        if (!result.ok) { wx.showToast({ title: result.error, icon: "none" }); return; }
+        if (!result.ok) {
+            wx.showToast({ title: result.error, icon: "none" });
+            return;
+        }
         wx.showToast({ title: "已提交，等待处理", icon: "success" });
         this.setData({ reason: "", evidence: "" });
         this.reload();

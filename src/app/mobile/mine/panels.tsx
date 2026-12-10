@@ -25,6 +25,7 @@ import {
   type OrderStateFilter,
 } from "@/lib/campus";
 import { MSection, MEmpty } from "../shell";
+import { CampusTag } from "@/components/CampusTag";
 import { IBack } from "../icons";
 
 /* ============================================================
@@ -442,7 +443,7 @@ export function MobilePublished() {
                   <span className="m-row-main">
                     <span className="m-row-title block truncate">{t.title}</span>
                     <span className="m-row-sub block">
-                      {t.code} · {ORDER_STATE_LABEL[state]}
+                      {t.code} · {ORDER_STATE_LABEL[state]} <CampusTag mini campus={t.campus} className="ml-1" />
                     </span>
                   </span>
                   <span className="m-task-price !text-[16px]">

@@ -6,6 +6,7 @@ import { useSession } from "@/lib/auth";
 import { useCurrentAccount } from "@/lib/use-current-account";
 import { useLiveOps } from "@/lib/live-ops";
 import { useNow } from "@/lib/use-now";
+import { CampusTag } from "@/components/CampusTag";
 import { LoadMore } from "@/components/LoadMore";
 import { useLoadMore } from "@/lib/use-load-more";
 import {
@@ -253,6 +254,7 @@ function PublishedRow({
             <span className={`m-tag !px-1.5 !py-0 ${orderStateMobileTone(state)}`}>
               {ORDER_STATE_LABEL[state]}
             </span>
+            <CampusTag mini campus={task?.campus} />
           </div>
           <div className="m-task-route">
             <IMapPin size={12} className="flex-shrink-0 text-[#ae112a]" />
@@ -309,6 +311,7 @@ function AcceptedRow({
             <span className={`m-tag !px-1.5 !py-0 ${orderStateMobileTone(state)}`}>
               {ORDER_STATE_LABEL[state]}
             </span>
+            <CampusTag mini campus={task?.campus} />
           </div>
           <div className="m-task-route">
             <IMapPin size={12} className="flex-shrink-0 text-[#ae112a]" />

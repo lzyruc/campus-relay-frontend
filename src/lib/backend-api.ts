@@ -1,4 +1,5 @@
 export const SESSION_STORAGE_KEY = "campus-relay.backend-session";
+const BACKEND_URL = (process.env.NEXT_PUBLIC_RELAY_BACKEND_URL ?? "").replace(/\/$/, "");
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {
@@ -10,6 +11,27 @@ export function errorText(error: unknown) {
 }
 
 type Options = { body?: object | FormData; authenticated?: boolean; write?: boolean; token?: string };
+const RETRY_DELAYS = [0, 1500, 3500, 7000];
+
+async function fetchWithWakeRetry(url: string, init: RequestInit): Promise<Response> {
+  let lastError: unknown;
+  for (const delay of RETRY_DELAYS) {
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 25_000);
+    try {
+      const response = await fetch(url, { ...init, signal: controller.signal });
+      if (![502, 503, 504].includes(response.status)) return response;
+      lastError = new ApiError(response.status, "BACKEND_STARTING", "服务器正在启动，请稍候");
+    } catch (error) {
+      lastError = error;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  throw lastError ?? new Error("无法连接后端服务");
+}
+
 export function storedToken(): string | undefined {
   if (typeof window === "undefined") return;
   try {
@@ -26,10 +48,9 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
     ?? Date.now().toString(36) + "." + Math.random().toString(36).slice(2);
   const isForm = options.body instanceof FormData;
   if (options.body && !isForm) headers["Content-Type"] = "application/json";
-  const base = typeof window === "undefined" ? (process.env.RELAY_BACKEND_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "") : "";
   let response: Response;
   try {
-    response = await fetch(base + "/api/v1" + path, { headers, method: options.body || options.write ? "POST" : "GET",
+    response = await fetchWithWakeRetry(BACKEND_URL + "/api/v1" + path, { headers, method: options.body || options.write ? "POST" : "GET",
       body: isForm ? options.body as FormData : options.body ? JSON.stringify(options.body) : undefined, cache: "no-store" });
   } catch {
     throw new ApiError(0, "NETWORK_ERROR", "无法连接后端服务");
@@ -52,7 +73,8 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
 
 export async function fileFor(path: string) {
   const token = storedToken();
-  const response = await fetch(path, { headers: token ? { Authorization: "Bearer " + token } : {}, cache: "no-store" });
+  const url = /^https?:\/\//.test(path) ? path : BACKEND_URL + path;
+  const response = await fetch(url, { headers: token ? { Authorization: "Bearer " + token } : {}, cache: "no-store" });
   if (!response.ok) return "";
   return URL.createObjectURL(await response.blob());
 }

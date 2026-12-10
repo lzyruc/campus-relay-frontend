@@ -35,6 +35,9 @@
   </view>
 
   <view class="m-body-plain pb-body">
+    <view class="pb-campus-row">
+      <view class="m-chip on" bindtap="onCampusTap">{{campusLabel}} ▾</view>
+    </view>
     <!-- ============ 步骤 0：地点 ============ -->
     <block wx:if="{{step === 0}}">
       <!-- 取件地点 -->
@@ -45,7 +48,7 @@
           <input
             class="pb-search-input"
             value="{{pickupQuery}}"
-            placeholder="搜索地点或别名，如：图书馆 / 711 / 理科"
+            placeholder="搜索校内地点或别名"
             placeholder-class="m-placeholder"
             bindinput="onPickupSearch"
           />
@@ -100,7 +103,7 @@
           <input
             class="pb-search-input"
             value="{{deliveryQuery}}"
-            placeholder="搜索地点或别名，如：图书馆 / 711 / 理科"
+            placeholder="搜索校内地点或别名"
             placeholder-class="m-placeholder"
             bindinput="onDeliverySearch"
           />
@@ -195,7 +198,7 @@
       <view wx:if="{{pickupId && deliveryId}}" class="m-section">
         <view class="m-section-hd"><view class="m-section-hd-h"><text class="m-section-title">路线预览</text></view></view>
         <view class="pb-map">
-          <campus-map pickup-id="{{pickupId}}" delivery-id="{{deliveryId}}" show-route="{{true}}" compact="{{true}}" />
+          <campus-map campus="{{campus}}" pickup-id="{{pickupId}}" delivery-id="{{deliveryId}}" show-route="{{true}}" compact="{{true}}" />
         </view>
       </view>
 

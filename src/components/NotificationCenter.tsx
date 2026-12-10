@@ -29,6 +29,7 @@ import { useCurrentAccount } from "@/lib/use-current-account";
 
 /** 通知类别 → 图标色 / 文案前缀 */
 const KIND_META: Record<NotifyKind, { label: string; tone: "red" | "green" | "amber" | "gray" | "blue" }> = {
+  SYSTEM: { label: "系统消息", tone: "red" },
   CONTACT_REQUEST: { label: "联系方式申请", tone: "amber" },
   CONTACT_APPROVED: { label: "联系方式已解锁", tone: "green" },
   CONTACT_REJECTED: { label: "申请被拒绝", tone: "gray" },
@@ -304,6 +305,8 @@ export function NotificationPanel({
                         ? n.delta && n.delta > 0
                           ? "+"
                           : "−"
+                        : n.kind === "SYSTEM"
+                          ? "i"
                         : n.kind === "TASK_COMPLETED"
                           ? "✓"
                           : n.kind === "TASK_ACCEPTED_SELF"

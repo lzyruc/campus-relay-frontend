@@ -2,7 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { api, fileFor, storedToken } from "./backend-api";
-import { updateCampus, type Acceptance, type CampusLocation, type RelayTask, type Review, type Student, type Admin } from "./campus";
+import { getLocation, updateCampus, type Acceptance, type CampusLocation, type RelayTask, type Review, type Student, type Admin } from "./campus";
 import locationZones from "./data/location_zones.json";
 import { taskFromApi, acceptanceFromApi, locationFromApi, appealFromApi, reviewFromApi, contactRequests, notificationFromApi, adjustmentFromApi, stamp } from "../../miniprogram/utils/relay-data";
 
@@ -16,9 +16,11 @@ type Account = Profile & { close_state?: { canClose: boolean; blockers: { reason
 type ClientState = { tasks: RawTask[]; acceptances: RawAcceptance[]; locations: Parameters<typeof locationFromApi>[0][];
   notifications?: Parameters<typeof notificationFromApi>[0][]; credit_adjustments?: Parameters<typeof adjustmentFromApi>[0][];
   profiles: Record<string, Profile>; account: Account | null; appeals: RawAppeal[];
+  public_stats?: { students: number; registered_students: number; admins: number };
   contacts: Parameters<typeof contactRequests>[0]["contacts"]; contact_values: Record<string, { student_id: string; contact: string }> };
 type Media = { image_id: number; file_path: string };
-const empty: ClientState = { tasks: [], acceptances: [], locations: [], profiles: {}, account: null, contacts: {}, contact_values: {}, appeals: [] };
+const empty: ClientState = { tasks: [], acceptances: [], locations: [], profiles: {}, account: null, contacts: {}, contact_values: {}, appeals: [],
+  public_stats: { students: 0, registered_students: 0, admins: 0 } };
 let base = empty;
 const details = new Map<number, ClientState>();
 const media = new Map<number, Promise<string>>();
@@ -32,7 +34,9 @@ let loaded = false;
 let dataError = "";
 
 export function mapTask(raw: RawTask, includeImages = false): RelayTask {
-  const zone = (locationZones as Record<string, string>)[String(raw.pickup_location_id)] ?? "";
+  const zone = getLocation(raw.pickup_location_id)?.zone
+    ?? (locationZones as Record<string, string>)[String(raw.pickup_location_id)]
+    ?? "";
   return taskFromApi(raw, zone, (image: Media) => includeImages ? objectUrls.get(image.image_id) ?? "" : "") as RelayTask;
 }
 
@@ -189,4 +193,6 @@ export function useTaskData(task: RelayTask) {
   const received = details.get(id)?.tasks[0];
   return received ? mapTask(received, true) : task;
 }
-export function readBackendState() { return { account: base.account, ...contactData, dataError }; }
+export function readBackendState() {
+  return { account: base.account, stats: base.public_stats ?? empty.public_stats!, ...contactData, dataError };
+}

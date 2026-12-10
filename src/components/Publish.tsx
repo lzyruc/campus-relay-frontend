@@ -10,7 +10,9 @@ import { CampusMap } from "@/components/CampusMap";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 import { Tag, Stamp } from "@/components/ui";
-import { ITEM_TAGS, searchLocations, type CampusLocation } from "@/lib/campus";
+import { ITEM_TAGS, searchLocations, CAMPUS_INFO, type CampusLocation, type CampusKey } from "@/lib/campus";
+import { CampusSwitcher } from "@/components/CampusSwitcher";
+import { useCampus } from "@/lib/use-campus";
 import { useCurrentAccount } from "@/lib/use-current-account";
 import { describeWindow } from "@/lib/time-window";
 import { MAX_REWARD, MIN_REWARD, REWARD_PRESETS } from "@/lib/constants";
@@ -54,6 +56,7 @@ export function Publish() {
   const account = useCurrentAccount();
   const publishing = useRef(false);
   const [step, setStep] = useState(0);
+  const [campus] = useCampus();
   const [pickup, setPickup] = useState<CampusLocation | null>(null);
   const [delivery, setDelivery] = useState<CampusLocation | null>(null);
   const [pickupDetail, setPickupDetail] = useState("");
@@ -79,7 +82,7 @@ export function Publish() {
     if (!pickup || !delivery) { window.alert("请先选择取送地点"); return; }
     publishing.current = true;
     try {
-      const saved = await submitTask({ title: items[0]?.name || "校园接力委托", pickupId: pickup.id, deliveryId: delivery.id,
+      const saved = await submitTask({ campus, title: items[0]?.name || "校园接力委托", pickupId: pickup.id, deliveryId: delivery.id,
         pickupDetail, deliveryDetail, reward, availableFrom: available, deadline, items });
       setPublished(true);
       if (saved.attachmentFailed) window.alert("委托已发布，部分图片上传失败");
@@ -104,7 +107,10 @@ export function Publish() {
           <div>
             <h1 className="font-display text-[22px] leading-none sm:text-[26px]">发布委托</h1>
             <div className="mt-1.5 font-mono-ui text-[10.5px] uppercase tracking-[0.14em] text-ink-3 sm:text-[10px] sm:tracking-[0.2em]">
-              New commission · 一次四步
+              New commission · 一次四步 · {CAMPUS_INFO[campus].short}
+            </div>
+            <div className="mt-2.5">
+              <CampusSwitcher compact onChange={() => { setPickup(null); setDelivery(null); }} />
             </div>
           </div>
 
@@ -197,6 +203,7 @@ export function Publish() {
                     <LocationPicker
                       label="取物地点"
                       tone="brick"
+                      campus={campus}
                       value={pickup}
                       onChange={setPickup}
                       onDetail={setPickupDetail}
@@ -205,6 +212,7 @@ export function Publish() {
                     <LocationPicker
                       label="送达地点"
                       tone="forest"
+                      campus={campus}
                       value={delivery}
                       onChange={setDelivery}
                       onDetail={setDeliveryDetail}
@@ -215,6 +223,7 @@ export function Publish() {
                   {/* 地图预览 */}
                   <div className="relative mt-7 h-[300px] overflow-hidden border border-ink/15">
                     <CampusMap
+                      campus={campus}
                       pickupId={pickup?.id}
                       deliveryId={delivery?.id}
                       showRoute={!!(pickup && delivery)}
@@ -741,6 +750,7 @@ export function Publish() {
 function LocationPicker({
   label,
   tone,
+  campus,
   value,
   onChange,
   detail,
@@ -748,6 +758,7 @@ function LocationPicker({
 }: {
   label: string;
   tone: "brick" | "forest";
+  campus: CampusKey;
   value: CampusLocation | null;
   onChange: (v: CampusLocation | null) => void;
   detail: string;
@@ -755,7 +766,7 @@ function LocationPicker({
 }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
-  const results = q ? searchLocations(q).slice(0, 6) : [];
+  const results = q ? searchLocations(q, campus).slice(0, 6) : [];
 
   return (
     <div className="border border-line bg-paper-2/25 p-4">
@@ -792,7 +803,7 @@ function LocationPicker({
               setOpen(true);
             }}
             onFocus={() => setOpen(true)}
-            placeholder="搜索地点或别名，如：图书馆 / 711 / 理科"
+            placeholder="搜索校内地点或别名"
             className="w-full border-b border-ink/25 bg-transparent py-2.5 font-sans text-[13.5px] outline-none transition-colors placeholder:text-ink-3/40 focus:border-brick"
           />
           {open && results.length > 0 && (

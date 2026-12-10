@@ -27,6 +27,7 @@ import {
    ============================================================ */
 
 const KIND_META: Record<NotifyKind, { label: string; cls: string }> = {
+  SYSTEM: { label: "系统消息", cls: "border-[#4a6bbf]/35 bg-[#4a6bbf]/10 text-[#4a6bbf]" },
   CONTACT_REQUEST: { label: "联系方式申请", cls: "border-mustard/40 bg-mustard/10 text-mustard-deep" },
   CONTACT_APPROVED: { label: "联系方式已解锁", cls: "border-forest/35 bg-forest/10 text-forest" },
   CONTACT_REJECTED: { label: "申请被拒绝", cls: "border-line bg-paper-2/50 text-ink-3" },
@@ -179,6 +180,8 @@ export default function DesktopMessages() {
                           ? n.delta && n.delta > 0
                             ? "+"
                             : "−"
+                          : n.kind === "SYSTEM"
+                            ? "i"
                           : n.kind === "TASK_COMPLETED"
                             ? "✓"
                             : n.kind === "TASK_ACCEPTED_SELF"

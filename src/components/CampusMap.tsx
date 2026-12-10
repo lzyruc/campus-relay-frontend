@@ -5,19 +5,20 @@ import { useBackendData } from "@/lib/backend-data";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, useInView } from "motion/react";
 import {
-  ZONES, openCountByZone, project, getLocation, type Zone,
+  getLocation, projectFor, zonesOfCampus, tasksOfCampus,
+  CAMPUS_INFO, CAMPUS_BOUNDS_BY_KEY, type CampusKey, type Zone,
 } from "@/lib/campus";
 import GEO from "@/lib/campus-geo.json";
+import GEO_TONGZHOU from "@/lib/campus-geo-tongzhou.json";
 import {
   buildingColor, zoneColor, GREEN_FILL, GREEN_STROKE,
   PITCH_FILL, PITCH_STROKE, WATER_FILL, WATER_STROKE,
 } from "@/lib/map-colors";
 
 /* ============================================================
-   CampusMap —— 人大中关村校区矢量地图
+   CampusMap —— 人大中关村 / 通州校区矢量地图
    建筑轮廓 / 道路 / 绿地来自 OpenStreetMap（ODbL）
-   地点坐标来自数据库 ruc_campus.Location
-   两者使用同一套等距投影，严格对齐
+   两套几何分别使用各自的经纬度范围与等距投影，互不混用
    ============================================================ */
 
 interface Props {
@@ -46,6 +47,8 @@ interface Props {
    * 小程序配色：控件改用红白配色，和手机端界面统一。
    */
   mini?: boolean;
+  /** 校区：中关村 / 通州 */
+  campus?: CampusKey;
   className?: string;
 }
 
@@ -73,8 +76,12 @@ const LEGEND = [
 export function CampusMap({
   pickupId, deliveryId, showRoute = false, showBubbles = false,
   compact = false, interactive = false, panZoom = true,
-  onBubbleClick, highlightZone, plain = false, touch = false, mini = false, className = "",
+  onBubbleClick, highlightZone, plain = false, touch = false, mini = false,
+  campus = "zhongguancun", className = "",
 }: Props) {
+  const geo = campus === "tongzhou" ? GEO_TONGZHOU : GEO;
+  const campusZones = useMemo(() => zonesOfCampus(campus), [campus]);
+  const campusTasks = useMemo(() => tasksOfCampus(campus), [campus]);
   const [hovered, setHovered] = useState<number | null>(null);
   const [activeZone, setActiveZone] = useState<string | null>(null);
   const ref = useRef<SVGSVGElement>(null);
@@ -516,13 +523,19 @@ export function CampusMap({
     const pk = pickupId ? getLocation(pickupId) : undefined;
     const dl = deliveryId ? getLocation(deliveryId) : undefined;
     return {
-      pickup: pk ? project(pk.lon, pk.lat, W, H) : null,
-      delivery: dl ? project(dl.lon, dl.lat, W, H) : null,
+      pickup: pk ? projectFor(campus, pk.lon, pk.lat, W, H) : null,
+      delivery: dl ? projectFor(campus, dl.lon, dl.lat, W, H) : null,
     };
-  }, [pickupId, deliveryId]);
+  }, [pickupId, deliveryId, campus]);
 
   const backendVersion = useBackendData();
-  const zoneCounts = useMemo(() => openCountByZone(), [backendVersion]);
+  const zoneCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const task of campusTasks) {
+      if (task.status !== "COMPLETED") counts[task.zone] = (counts[task.zone] || 0) + 1;
+    }
+    return counts;
+  }, [backendVersion, campusTasks]);
 
   const routePath = useMemo(() => {
     if (!p.pickup || !p.delivery) return null;
@@ -539,12 +552,12 @@ export function CampusMap({
 
   const gatePts = useMemo(
     () =>
-      GATE_IDS.map((id) => {
+      (campus === "zhongguancun" ? GATE_IDS : []).map((id) => {
         const l = getLocation(id)!;
-        const q = project(l.lon, l.lat, W, H);
+        const q = projectFor(campus, l.lon, l.lat, W, H);
         return { id, name: l.name.replace("中国人民大学", ""), x: q.x, y: q.y };
       }),
-    [],
+    [campus],
   );
 
   const labelSize = compact ? 8.5 : 10.5;
@@ -563,7 +576,7 @@ export function CampusMap({
           touchAction: touch ? "none" : undefined,
         }}
         role="img"
-        aria-label="中国人民大学中关村校区地图"
+        aria-label={`${CAMPUS_INFO[campus].label}地图`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
@@ -587,7 +600,7 @@ export function CampusMap({
 
         {/* 片区底色晕染 —— 六个片区各有一层主色，营造区域基调 */}
         <g>
-          {GEO.zones.map((z, i) => {
+          {geo.zones.map((z, i) => {
             const zc = zoneColor(z.key);
             const dim = highlightZone && highlightZone !== z.key ? 0.45 : 1;
             return (
@@ -620,7 +633,7 @@ export function CampusMap({
         </g>
 
         <g>
-          {GEO.water.map((w, i) => (
+          {geo.water.map((w, i) => (
             <motion.path
               key={i}
               d={w.d}
@@ -635,7 +648,7 @@ export function CampusMap({
         </g>
 
         <g>
-          {GEO.green.map((g, i) => {
+          {geo.green.map((g, i) => {
             const pitch = g.k === "pitch";
             return (
               <motion.path
@@ -653,7 +666,7 @@ export function CampusMap({
         </g>
 
         <g>
-          {GEO.roads.map((r, i) => (
+          {geo.roads.map((r, i) => (
             <motion.path
               key={i}
               d={r.d}
@@ -671,7 +684,7 @@ export function CampusMap({
 
         {/* 建筑：按 OSM 功能分类着色（教学/宿舍/商业/餐饮/体育/医疗…） */}
         <g>
-          {GEO.buildings.map((b, i) => {
+          {geo.buildings.map((b, i) => {
             const bc = buildingColor(b.cat);
             return (
               <motion.path
@@ -692,7 +705,7 @@ export function CampusMap({
         {/* 建筑名注记 */}
         {
           <g>
-            {GEO.labels.map((l, i) => (
+            {geo.labels.map((l, i) => (
               <motion.text
                 key={i}
                 x={l.x}
@@ -737,10 +750,10 @@ export function CampusMap({
         {/* 经纬度注记 */}
         <g opacity="0.5">
           <text x="12" y="22" fontSize="11" fill="rgba(32,44,42,0.6)" fontFamily="var(--font-mono)">
-            116.2995°E — 116.3145°E
+            {CAMPUS_BOUNDS_BY_KEY[campus].minLon.toFixed(4)}°E — {CAMPUS_BOUNDS_BY_KEY[campus].maxLon.toFixed(4)}°E
           </text>
           <text x="12" y="37" fontSize="11" fill="rgba(32,44,42,0.6)" fontFamily="var(--font-mono)">
-            39.9658°N — 39.9730°N
+            {CAMPUS_BOUNDS_BY_KEY[campus].minLat.toFixed(4)}°N — {CAMPUS_BOUNDS_BY_KEY[campus].maxLat.toFixed(4)}°N
           </text>
         </g>
 
@@ -793,8 +806,8 @@ export function CampusMap({
         )}
 
         {showBubbles &&
-          ZONES.map((z: Zone, i) => {
-            const pos = project(z.lon, z.lat, W, H);
+          campusZones.map((z: Zone, i) => {
+            const pos = projectFor(campus, z.lon, z.lat, W, H);
             const count = zoneCounts[z.key] || 0;
             const r = count > 0 ? 12 + Math.min(count, 6) * 2.4 : 9;
             const isActive = activeZone === z.key || highlightZone === z.key;
@@ -961,38 +974,41 @@ export function CampusMap({
           ))}
         </div>
       )}
+
     </div>
   );
 }
 
 export function MiniMap({
-  pickupId, deliveryId, className = "",
+  pickupId, deliveryId, campus = "zhongguancun", className = "",
 }: {
   pickupId?: number;
   deliveryId?: number;
+  campus?: CampusKey;
   className?: string;
 }) {
+  const geo = campus === "tongzhou" ? GEO_TONGZHOU : GEO;
   const pickup = pickupId ? getLocation(pickupId) : undefined;
   const delivery = deliveryId ? getLocation(deliveryId) : undefined;
-  const pp = pickup ? project(pickup.lon, pickup.lat, 100, 70, 0.16) : null;
-  const dp = delivery ? project(delivery.lon, delivery.lat, 100, 70, 0.16) : null;
+  const pp = pickup ? projectFor(campus, pickup.lon, pickup.lat, 100, 70, 0.16) : null;
+  const dp = delivery ? projectFor(campus, delivery.lon, delivery.lat, 100, 70, 0.16) : null;
 
   return (
     <svg viewBox="0 0 100 70" className={className} aria-hidden>
       <rect width="100" height="70" fill="rgba(32,44,42,0.05)" />
-      {GEO.zones.map((z, i) => (
+      {geo.zones.map((z, i) => (
         <circle key={i} cx={z.x / 10} cy={z.y / 10} r={z.r / 10} fill={zoneColor(z.key).wash} />
       ))}
-      {GEO.water.map((w, i) => (
+      {geo.water.map((w, i) => (
         <path key={i} d={w.d} fill={WATER_FILL} />
       ))}
-      {GEO.green.map((g, i) => (
+      {geo.green.map((g, i) => (
         <path key={i} d={g.d} fill={g.k === "pitch" ? PITCH_FILL : GREEN_FILL} />
       ))}
-      {GEO.roads.map((r, i) => (
+      {geo.roads.map((r, i) => (
         <path key={i} d={r.d} fill="none" stroke="rgba(32,44,42,0.15)" strokeWidth="0.8" />
       ))}
-      {GEO.buildings.map((b, i) => (
+      {geo.buildings.map((b, i) => (
         <path
           key={i}
           d={b.d}

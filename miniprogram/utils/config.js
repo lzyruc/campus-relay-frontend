@@ -9,7 +9,8 @@ function currentApiBase() {
 const API_BASE = currentApiBase();
 const USE_MOCK = false;
 function apiUrl(path) {
-    if (!API_BASE) throw new Error("尚未配置小程序正式环境的 HTTPS 后端地址");
+    if (!API_BASE)
+        throw new Error("尚未配置小程序正式环境的 HTTPS 后端地址");
     return API_BASE + (path.startsWith("/api/v1/") ? path : "/api/v1" + (path.startsWith("/") ? path : "/" + path));
 }
 /* ============================================================
@@ -129,15 +130,30 @@ const CAMPUS_BOUNDS = {
     minLat: 39.9658,
     maxLat: 39.9730,
 };
-/** 经纬度 → 画布坐标（与 Web 端 project() 逻辑一致） */
-function project(lon, lat, w, h, pad = 0.07) {
-    const { minLon, maxLon, minLat, maxLat } = CAMPUS_BOUNDS;
+/** 通州校区地理范围（OSM way/645644236 外扩） */
+const CAMPUS_BOUNDS_TONGZHOU = {
+    minLon: 116.7325,
+    maxLon: 116.7478,
+    minLat: 39.9005,
+    maxLat: 39.9094,
+};
+const CAMPUS_BOUNDS_BY_KEY = {
+    zhongguancun: CAMPUS_BOUNDS,
+    tongzhou: CAMPUS_BOUNDS_TONGZHOU,
+};
+/** 经纬度 → 画布坐标（与 Web 端 projectFor() 逻辑一致） */
+function projectFor(campus, lon, lat, w, h, pad = 0.07) {
+    const { minLon, maxLon, minLat, maxLat } = CAMPUS_BOUNDS_BY_KEY[campus] || CAMPUS_BOUNDS;
     const px = (lon - minLon) / (maxLon - minLon);
     const py = 1 - (lat - minLat) / (maxLat - minLat);
     return {
         x: (pad + px * (1 - pad * 2)) * w,
         y: (pad + py * (1 - pad * 2)) * h,
     };
+}
+/** 默认中关村校区 */
+function project(lon, lat, w, h, pad = 0.07) {
+    return projectFor("zhongguancun", lon, lat, w, h, pad);
 }
 /** 两点间近似步行距离（米） */
 function distanceMeters(a, b) {
@@ -172,6 +188,9 @@ module.exports = {
     CATEGORIES,
     REWARD_STEPS,
     CAMPUS_BOUNDS,
+    CAMPUS_BOUNDS_TONGZHOU,
+    CAMPUS_BOUNDS_BY_KEY,
+    projectFor,
     project,
     distanceMeters,
 };

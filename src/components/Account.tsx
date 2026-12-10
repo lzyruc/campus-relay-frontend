@@ -13,6 +13,7 @@ import { useNow } from "@/lib/use-now";
 import { useSession } from "@/lib/auth";
 import { useLiveOps } from "@/lib/live-ops";
 import { AccountClosePanel } from "@/components/AccountClosePanel";
+import { CampusTag } from "@/components/CampusTag";
 import {
   baseEarningsOf,
   baseScoreOf,
@@ -588,6 +589,7 @@ function Profile({ me }: { me: Student }) {
               <Tag tone={orderStateTone(state)}>
                 {ORDER_STATE_LABEL[state]}
               </Tag>
+              <CampusTag campus={t.campus} />
               <span className="font-display text-[18px] text-brick">¥{t.reward}</span>
             </Link>
           ); })}

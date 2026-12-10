@@ -154,6 +154,24 @@ export default function MobileMine() {
           <QuickAction icon={<IPackage size={21} />} label="我发布的" href="/mobile/mine/published" />
           <QuickAction icon={<IDocument size={21} />} label="我接到的" href="/mobile/mine/accepted" />
         </div>
+
+        {user.role === "admin" && (
+          <Link
+            href="/mobile/appeal"
+            className="m-card m-card-pad mt-3 flex items-center gap-3.5"
+          >
+            <span className="flex h-[44px] w-[44px] flex-shrink-0 items-center justify-center rounded-[14px] bg-[#ae112a] text-white">
+              <IShieldCheck size={22} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[14px] font-semibold text-[#242424]">进入管理控制台</span>
+              <span className="mt-0.5 block text-[11.5px] text-[#999]">
+                审理订单申诉、查看处理记录与调整信誉分
+              </span>
+            </span>
+            <span className="text-[12px] font-medium text-[#ae112a]">进入 ›</span>
+          </Link>
+        )}
       </div>
 
       {/* 分组菜单 */}
@@ -174,17 +192,6 @@ export default function MobileMine() {
           <MRow icon={<IHeadset size={18} />} title="联系客服" href="/mobile/mine/contact" />
           <MRow icon={<ISettings size={18} />} title="设置" href="/mobile/settings" />
         </MSection>
-
-        {user.role === "admin" && (
-          <MSection title="管理">
-            <MRow
-              icon={<IShieldCheck size={18} />}
-              title="申诉管理台"
-              sub="处理资金与信誉申诉"
-              href="/mobile/appeal"
-            />
-          </MSection>
-        )}
 
         <div className="px-4 py-4 text-center text-[11.5px] leading-relaxed text-[#bbb]">
           中国人民大学中关村校区校园互助平台

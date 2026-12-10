@@ -14,6 +14,7 @@ const { KEYS } = require("./storage");
    消息分类 —— 15 种通知归入 6 个分类（与 Web 端一致）
    ============================================================ */
 const NOTIFY_CATEGORIES = [
+    { key: "SYSTEM", label: "系统消息", desc: "平台更新、维护与服务公告" },
     { key: "ORDER", label: "订单进度", desc: "接单、凭证、完成、取消等订单动态" },
     { key: "DEADLINE", label: "截止与超时", desc: "临近截止提醒与超时结束" },
     { key: "CREDIT", label: "信誉分", desc: "信誉分加减与管理员调整" },
@@ -22,6 +23,7 @@ const NOTIFY_CATEGORIES = [
     { key: "APPEAL", label: "申诉处理", desc: "管理员对申诉的回复与结论" },
 ];
 const KIND_CATEGORY = {
+    SYSTEM: "SYSTEM",
     TASK_ACCEPTED: "ORDER",
     TASK_ACCEPTED_SELF: "ORDER",
     ORDER_EVENT: "ORDER",
@@ -44,6 +46,7 @@ function categoryOf(kind) {
 }
 /* ---------- 提醒设置：每个分类一个开关，默认全开 ---------- */
 const DEFAULT_SETTINGS = {
+    SYSTEM: true,
     ORDER: true,
     DEADLINE: true,
     CREDIT: true,
@@ -75,6 +78,7 @@ function isEnabled(kind) {
 }
 /** 通知类别的展示元信息（与 Web 端保持一致） */
 const NOTIFY_META = {
+    SYSTEM: { icon: "i", tag: "系统消息", tone: "red" },
     CONTACT_REQUEST: { icon: "☎", tag: "待处理", tone: "red" },
     CONTACT_APPROVED: { icon: "✓", tag: "已同意", tone: "green" },
     CONTACT_REJECTED: { icon: "✕", tag: "已拒绝", tone: "gray" },
@@ -168,7 +172,7 @@ function pushNotification(n) {
 /** 某用户的通知（按时间倒序） */
 function listFor(userId) {
     const read = readRead();
-    const local = listAll().map((n) => ({ ...n, read: !!(n.read || read[n.id]) }));
+    const local = listAll().map((n) => (Object.assign(Object.assign({}, n), { read: !!(n.read || read[n.id]) })));
     const remote = require("./store").readState().notifications.filter((n) => isEnabled(n.kind));
     return decorateAll(remote.concat(local).filter((n) => n.userId === userId)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
@@ -182,12 +186,14 @@ async function markServerRead(path) {
     try {
         await require("./api").post(path, {});
         await require("./store").refresh();
-    } catch (error) {
+    }
+    catch (error) {
         wx.showToast({ title: error.message || "请求失败", icon: "none" });
     }
 }
 async function markRead(id) {
-    if (id.startsWith("server-")) return markServerRead("/me/notifications/" + id.slice(7) + "/read");
+    if (id.startsWith("server-"))
+        return markServerRead("/me/notifications/" + id.slice(7) + "/read");
     const read = readRead();
     read[id] = nowStamp();
     writeRead(read);

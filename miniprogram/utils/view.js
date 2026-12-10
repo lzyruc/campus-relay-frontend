@@ -47,10 +47,12 @@ function hasActiveAcceptance(acceptance) {
  */
 function orderStateOf(task, acceptance) {
     const now = Date.now();
-    if (task.status === "COMPLETED") return "COMPLETED";
-    if (task.status === "CANCELED") return "CANCELED";
+    if (task.status === "COMPLETED")
+        return "COMPLETED";
+    if (task.status === "CANCELED")
+        return "CANCELED";
     if (task.status === "EXPIRED") {
-        return task.expiryReason === "ACCEPTED_NOT_PICKED_UP" || acceptance?.endType === "TIMEOUT"
+        return task.expiryReason === "ACCEPTED_NOT_PICKED_UP" || (acceptance === null || acceptance === void 0 ? void 0 : acceptance.endType) === "TIMEOUT"
             ? "TIMEOUT_INCOMPLETE" : "TIMEOUT_UNACCEPTED";
     }
     if (task.status === "PICKED_UP" || task.status === "CONFIRMING")
@@ -113,6 +115,8 @@ function zoneOf(locationId) {
     const loc = LOCATIONS.find((l) => l.id === locationId);
     if (!loc)
         return "";
+    if (loc.zone)
+        return loc.zone;
     let best = "";
     let bestDist = Infinity;
     ZONE_DATA.forEach((z) => {

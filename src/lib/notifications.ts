@@ -27,6 +27,7 @@ const NOTIFY_EVENT = "campus-relay:notifications";
 
 /** 消息分类 —— 15 种通知按业务归入 6 个分类 */
 export type NotifyCategory =
+  | "SYSTEM"
   | "ORDER"
   | "DEADLINE"
   | "CREDIT"
@@ -40,6 +41,7 @@ export const NOTIFY_CATEGORIES: {
   en: string;
   desc: string;
 }[] = [
+  { key: "SYSTEM", label: "系统消息", en: "System", desc: "平台更新、维护与服务公告" },
   { key: "ORDER", label: "订单进度", en: "Order", desc: "接单、凭证、完成、取消等订单动态" },
   { key: "DEADLINE", label: "截止与超时", en: "Deadline", desc: "临近截止提醒与超时结束" },
   { key: "CREDIT", label: "信誉分", en: "Credit", desc: "信誉分加减与管理员调整" },
@@ -50,6 +52,8 @@ export const NOTIFY_CATEGORIES: {
 
 /** 通知类别 */
 export type NotifyKind =
+  /** 管理员发布的平台公告 */
+  | "SYSTEM"
   /** 收到联系方式申请，需要我去同意或拒绝 */
   | "CONTACT_REQUEST"
   /** 对方同意了我的联系方式申请 */
@@ -109,6 +113,7 @@ export interface AppNotification {
 /* ---------- 分类映射 ---------- */
 
 const KIND_CATEGORY: Record<NotifyKind, NotifyCategory> = {
+  SYSTEM: "SYSTEM",
   TASK_ACCEPTED: "ORDER",
   TASK_ACCEPTED_SELF: "ORDER",
   ORDER_EVENT: "ORDER",
@@ -142,6 +147,7 @@ const SETTINGS_EVENT = "campus-relay:notify.settings";
 export type NotifySettings = Record<NotifyCategory, boolean>;
 
 const DEFAULT_SETTINGS: NotifySettings = {
+  SYSTEM: true,
   ORDER: true,
   DEADLINE: true,
   CREDIT: true,

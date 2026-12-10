@@ -350,3 +350,11 @@
 .hall-bottom {
   height: calc(var(--m-nav-h) + var(--m-safe-b) + 8px);
 }
+
+/* 校区切换 */
+.hall-campus-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0 2px;
+}

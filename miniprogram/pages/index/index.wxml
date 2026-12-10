@@ -18,8 +18,8 @@
         </view>
         <view class="home-top-right">
           <!-- 校区选择 -->
-          <view class="home-campus" hover-class="home-campus-hover" bindtap="onGoHall">
-            <text class="home-campus-text">人大 · 中关村校区</text>
+          <view class="home-campus" hover-class="home-campus-hover" bindtap="onCampusTap">
+            <text class="home-campus-text">{{campusLabel}}</text>
             <image class="home-campus-arrow" src="/images/icons/chevron-white.png" mode="aspectFit" />
           </view>
           <!-- 消息入口：铃铛（弹提醒面板）+ 消息文字（进消息页），在最右侧 -->
@@ -90,7 +90,7 @@
           <view class="home-pick-mark {{cfg.pickupMark === '送' ? 'red' : 'dark'}}">{{cfg.pickupMark}}</view>
           <view class="home-pick-main">
             <view class="home-pick-label {{!pickup ? 'ph' : ''}}">{{pickup ? pickup.name : '选择' + cfg.pickupLabel}}</view>
-            <view class="home-pick-hint">{{pickup ? pickup.type + ' · ' + (pickup.desc || '校内地点') : cfg.pickupPlaceholder}}</view>
+            <view class="home-pick-hint">{{pickup ? pickup.type + ' · ' + (pickup.desc || '校内地点') : pickupPlaceholder}}</view>
           </view>
         </view>
         <view
@@ -102,7 +102,7 @@
           <view class="home-pick-mark {{cfg.deliveryMark === '送' ? 'red' : 'dark'}}">{{cfg.deliveryMark}}</view>
           <view class="home-pick-main">
             <view class="home-pick-label {{!delivery ? 'ph' : ''}}">{{delivery ? delivery.name : '选择' + cfg.deliveryLabel}}</view>
-            <view class="home-pick-hint">{{delivery ? delivery.type + ' · ' + (delivery.desc || '校内目的地') : cfg.deliveryPlaceholder}}</view>
+            <view class="home-pick-hint">{{delivery ? delivery.type + ' · ' + (delivery.desc || '校内目的地') : deliveryPlaceholder}}</view>
           </view>
         </view>
       </view>
@@ -187,8 +187,8 @@
     <!-- 任务列表（最多 6 条） -->
     <block wx:if="{{tasks.length === 0}}">
       <view class="m-empty">
-        <view class="m-empty-title">暂时没有匹配的任务</view>
-        <view class="m-empty-sub">换个分类试试，或先发一单自己的委托</view>
+        <view class="m-empty-title">{{campus === 'tongzhou' ? '通州校区暂时还没有委托' : '暂时没有匹配的任务'}}</view>
+        <view class="m-empty-sub">{{campus === 'tongzhou' ? '通州校区已接入地图，可以先发布第一单' : '换个分类试试，或先发一单自己的委托'}}</view>
       </view>
     </block>
     <block wx:else>
@@ -205,6 +205,7 @@
             <view class="home-task-title-row">
               <text class="home-task-title">{{item.title}}</text>
               <text class="m-tag {{item.tone}}">{{item.stateLabel}}</text>
+              <text class="m-tag m-tag-gray">{{item.campusLabel}}</text>
             </view>
             <view class="m-task-route">
               <text class="home-route-text">{{item.fromName}}</text>

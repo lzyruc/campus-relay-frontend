@@ -1,6 +1,44 @@
 import type { ExpiryReason } from "./relay-model";
 import LOCATIONS_RAW from "./data/locations.json";
 import ZONES_RAW from "./data/zones.json";
+import TZ_LOCATIONS_RAW from "./data/locations-tongzhou.json";
+import TZ_ZONES_RAW from "./data/zones-tongzhou.json";
+
+export type CampusKey = "zhongguancun" | "tongzhou";
+
+export const CAMPUS_INFO: Record<
+  CampusKey,
+  { key: CampusKey; short: string; label: string; en: string; center: { lon: number; lat: number } }
+> = {
+  zhongguancun: {
+    key: "zhongguancun",
+    short: "中关村校区",
+    label: "中国人民大学 · 中关村校区",
+    en: "Zhongguancun",
+    center: { lon: 116.307, lat: 39.9694 },
+  },
+  tongzhou: {
+    key: "tongzhou",
+    short: "通州校区",
+    label: "中国人民大学 · 通州校区",
+    en: "Tongzhou",
+    center: { lon: 116.7402, lat: 39.9049 },
+  },
+};
+
+export const CAMPUS_KEYS: CampusKey[] = ["zhongguancun", "tongzhou"];
+
+export function parseCampus(raw?: string | null): CampusKey {
+  return raw === "tongzhou" ? "tongzhou" : "zhongguancun";
+}
+
+export function campusOfTask(task: { campus?: CampusKey | null }): CampusKey {
+  return task.campus === "tongzhou" ? "tongzhou" : "zhongguancun";
+}
+
+export function campusOfLocation(loc: { campus?: CampusKey | null }): CampusKey {
+  return loc.campus === "tongzhou" ? "tongzhou" : "zhongguancun";
+}
 
 /* ============================================================
    枚举（与数据库 CHECK 约束一致）
@@ -110,6 +148,10 @@ export interface CampusLocation {
   type: string;
   desc: string;
   aliases: string[];
+  /** 所属校区；旧数据没有该字段时按中关村处理 */
+  campus?: CampusKey;
+  /** 通州地点使用；中关村地点为兼容保留 */
+  zone?: string;
 }
 
 export interface Zone {
@@ -122,6 +164,10 @@ export interface Zone {
   count: number;
   types: string[];
   landmarks: string[];
+  /** 片区搜索别名（通州校区按调研文档补充） */
+  aliases?: string[];
+  /** 所属校区；旧数据没有该字段时按中关村处理 */
+  campus?: CampusKey;
 }
 
 export interface TaskItem {
@@ -140,6 +186,7 @@ export interface RelayTask {
   id: number;
   code: string;
   publisherId: string;
+  campus?: CampusKey;
   activeAcceptanceId?: number | null;
   /**
    * 到期结束的原因（仅 status = EXPIRED 时有意义）。
@@ -250,8 +297,24 @@ export interface Admin {
    数据
    ============================================================ */
 
-export const LOCATIONS = [...(LOCATIONS_RAW as CampusLocation[])];
-export const ZONES = ZONES_RAW as Zone[];
+export const ZHONGGUANCUN_LOCATIONS = (LOCATIONS_RAW as CampusLocation[]).map((loc) => ({
+  ...loc,
+  campus: "zhongguancun" as CampusKey,
+}));
+export const TONGZHOU_LOCATIONS = (TZ_LOCATIONS_RAW as CampusLocation[]).map((loc) => ({
+  ...loc,
+  campus: "tongzhou" as CampusKey,
+}));
+export const LOCATIONS = [...ZHONGGUANCUN_LOCATIONS, ...TONGZHOU_LOCATIONS];
+export const ZHONGGUANCUN_ZONES = (ZONES_RAW as Zone[]).map((zone) => ({
+  ...zone,
+  campus: "zhongguancun" as CampusKey,
+}));
+export const TONGZHOU_ZONES = (TZ_ZONES_RAW as Zone[]).map((zone) => ({
+  ...zone,
+  campus: "tongzhou" as CampusKey,
+}));
+export const ZONES = [...ZHONGGUANCUN_ZONES, ...TONGZHOU_ZONES];
 export const TASKS: RelayTask[] = [];
 export const ACCEPTANCES: Acceptance[] = [];
 export const STUDENTS: Student[] = [];
@@ -267,8 +330,23 @@ export function updateCampus(data: {
   tasks: RelayTask[]; locations: CampusLocation[]; acceptances: Acceptance[];
   students: Student[]; admins: Admin[]; reviews: Record<string, Review>; appeals: Appeal[];
 }) {
-  TASKS.splice(0, TASKS.length, ...data.tasks);
-  LOCATIONS.splice(0, LOCATIONS.length, ...(data.locations.length ? data.locations : LOCATIONS_RAW as CampusLocation[]));
+  const backendLocations = data.locations.length ? data.locations : [];
+  const zhongguancunLocations = backendLocations.length
+    ? backendLocations
+        .filter((location) => campusOfLocation(location) === "zhongguancun")
+        .map((location) => ({ ...location, campus: "zhongguancun" as CampusKey }))
+    : ZHONGGUANCUN_LOCATIONS;
+  const tongzhouLocations = backendLocations.length
+    ? backendLocations
+        .filter((location) => campusOfLocation(location) === "tongzhou")
+        .map((location) => ({ ...location, campus: "tongzhou" as CampusKey }))
+    : TONGZHOU_LOCATIONS;
+  LOCATIONS.splice(0, LOCATIONS.length, ...zhongguancunLocations, ...tongzhouLocations);
+  const campusByLocation = new Map(LOCATIONS.map((location) => [location.id, campusOfLocation(location)]));
+  TASKS.splice(0, TASKS.length, ...data.tasks.map((task) => ({
+    ...task,
+    campus: task.campus ?? campusByLocation.get(task.pickupId) ?? campusByLocation.get(task.deliveryId) ?? "zhongguancun",
+  })));
   const now = new Date();
   const open = data.tasks.filter((task) => task.status === "OPEN" && !task.activeAcceptanceId && !isPastDeadline(task, now));
   OPEN_TASKS.splice(0, OPEN_TASKS.length, ...open);
@@ -701,6 +779,18 @@ export function orderStateOfTask(task: RelayTask, now?: Date | null): OrderState
 }
 
 /** 站点实时待接单（OPEN 且未过期） */
+export function tasksOfCampus(campus: CampusKey) {
+  return TASKS.filter((task) => campusOfTask(task) === campus);
+}
+
+export function zonesOfCampus(campus: CampusKey) {
+  return ZONES.filter((zone) => campusOfLocation(zone) === campus);
+}
+
+export function locationsOfCampus(campus: CampusKey) {
+  return LOCATIONS.filter((location) => campusOfLocation(location) === campus);
+}
+
 /** 进行中的单（含已接单/已取物/待确认） */
 export const ACTIVE_TASKS = TASKS.filter(
   (t) => t.status === "ACCEPTED" || t.status === "PICKED_UP" || t.status === "CONFIRMING",
@@ -713,30 +803,42 @@ export function openCountByZone(): Record<string, number> {
   return c;
 }
 
-/** 地点搜索（名称 + 别名 + 类型） */
-export function searchLocations(q: string): CampusLocation[] {
-  const s = q.trim().toLowerCase();
+/** 搜索规范化：大小写、全角空格、分隔符不影响匹配 */
+function normalizeSearch(value?: string | null): string {
+  return String(value ?? "")
+    .toLowerCase()
+    .replace(/[\s·\-_/]/g, "")
+    .replace(/[（）()]/g, "");
+}
+
+/** 地点搜索（名称 + 别名 + 类型 + 描述）；可按校区过滤 */
+export function searchLocations(q: string, campus?: CampusKey): CampusLocation[] {
+  const s = normalizeSearch(q);
   if (!s) return [];
   const scored: { loc: CampusLocation; score: number }[] = [];
   for (const l of LOCATIONS) {
+    if (campus && campusOfLocation(l) !== campus) continue;
     let score = 0;
-    const name = l.name.toLowerCase();
+    const name = normalizeSearch(l.name);
     if (name.includes(s)) score += 100 - name.indexOf(s);
     for (const a of l.aliases) {
-      const al = a.toLowerCase();
+      const al = normalizeSearch(a);
       if (al.includes(s)) score += 60 - al.indexOf(s);
     }
-    if (l.type.includes(s)) score += 25;
-    if (l.desc && l.desc.toLowerCase().includes(s)) score += 10;
+    if (normalizeSearch(l.type).includes(s)) score += 25;
+    if (l.desc && normalizeSearch(l.desc).includes(s)) score += 10;
     if (score > 0) scored.push({ loc: l, score });
   }
   return scored.sort((a, b) => b.score - a.score).map((x) => x.loc);
 }
 
 /** 地点类型分组统计 */
-export function locationTypeStats() {
+export function locationTypeStats(campus?: CampusKey) {
   const m = new Map<string, number>();
-  for (const l of LOCATIONS) m.set(l.type, (m.get(l.type) || 0) + 1);
+  for (const l of LOCATIONS) {
+    if (campus && campusOfLocation(l) !== campus) continue;
+    m.set(l.type, (m.get(l.type) || 0) + 1);
+  }
   return [...m.entries()].sort((a, b) => b[1] - a[1]);
 }
 
@@ -753,14 +855,38 @@ export const CAMPUS_BOUNDS = {
   maxLat: 39.9730,
 };
 
-export function project(lon: number, lat: number, w: number, h: number, pad = 0.07) {
-  const { minLon, maxLon, minLat, maxLat } = CAMPUS_BOUNDS;
+export const CAMPUS_BOUNDS_TONGZHOU = {
+  minLon: 116.7325,
+  maxLon: 116.7478,
+  minLat: 39.9005,
+  maxLat: 39.9094,
+};
+
+export const CAMPUS_BOUNDS_BY_KEY: Record<CampusKey, typeof CAMPUS_BOUNDS> = {
+  zhongguancun: CAMPUS_BOUNDS,
+  tongzhou: CAMPUS_BOUNDS_TONGZHOU,
+};
+
+export function projectFor(
+  campus: CampusKey,
+  lon: number,
+  lat: number,
+  w: number,
+  h: number,
+  pad = 0.07,
+) {
+  const { minLon, maxLon, minLat, maxLat } = CAMPUS_BOUNDS_BY_KEY[campus];
   const px = (lon - minLon) / (maxLon - minLon);
   const py = 1 - (lat - minLat) / (maxLat - minLat);
   return {
     x: (pad + px * (1 - pad * 2)) * w,
     y: (pad + py * (1 - pad * 2)) * h,
   };
+}
+
+/** 默认按中关村校区投影；新代码应优先使用 projectFor(campus, ...) */
+export function project(lon: number, lat: number, w: number, h: number, pad = 0.07) {
+  return projectFor("zhongguancun", lon, lat, w, h, pad);
 }
 
 /** 两点间近似步行距离（米）——等距近似，校园尺度足够 */

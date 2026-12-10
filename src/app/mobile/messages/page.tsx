@@ -33,6 +33,7 @@ import { IMessage, IHeadset, IPackage, IBack } from "../icons";
 
 /** 通知类别 → 展示用的标签与配色 */
 const KIND_META: Record<NotifyKind, { label: string; cls: string }> = {
+  SYSTEM: { label: "系统消息", cls: "bg-[#f9eaed] text-[#ae112a]" },
   CONTACT_REQUEST: { label: "联系方式申请", cls: "bg-[#fff7e6] text-[#b7791f]" },
   CONTACT_APPROVED: { label: "联系方式已解锁", cls: "bg-[#eaf7f1] text-[#269b68]" },
   CONTACT_REJECTED: { label: "申请被拒绝", cls: "bg-[#f6f6f6] text-[#999]" },
@@ -264,6 +265,8 @@ export default function MobileMessages() {
                         ) : (
                           <span className="text-[14px] font-semibold">−</span>
                         )
+                      ) : n.kind === "SYSTEM" ? (
+                        <span className="text-[13px] font-semibold">i</span>
                       ) : n.kind === "TASK_COMPLETED" ? (
                         <span className="text-[14px] font-semibold">✓</span>
                       ) : n.kind === "TASK_ACCEPTED_SELF" ? (

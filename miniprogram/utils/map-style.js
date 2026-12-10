@@ -21,6 +21,11 @@ const ZONES = [
     { key: "z3", name: "中北教学片区", en: "Zone 4", side: "中", lon: 116.3099426, lat: 39.9694127 },
     { key: "z4", name: "东区生活片区", en: "Zone 5", side: "东", lon: 116.3120138, lat: 39.9687421 },
     { key: "z5", name: "东门商务片区", en: "Zone 6", side: "东", lon: 116.3127754, lat: 39.9671543 },
+    /* 通州校区 */
+    { key: "tz0", name: "北部学生社区生活片区", en: "TZ North", side: "北", lon: 116.7370, lat: 39.9078, campus: "tongzhou" },
+    { key: "tz1", name: "西部教学与文体片区", en: "TZ West", side: "西", lon: 116.7338, lat: 39.9048, campus: "tongzhou" },
+    { key: "tz2", name: "中部公共服务与文化活动片区", en: "TZ Central", side: "中", lon: 116.7402, lat: 39.9068, campus: "tongzhou" },
+    { key: "tz3", name: "南部学部教学与餐饮生活片区", en: "TZ South", side: "南", lon: 116.7402, lat: 39.9038, campus: "tongzhou" },
 ];
 /* ---------- 配色（与 Web 端 map-colors.ts 一致） ---------- */
 const BUILDING_COLORS = {
@@ -41,6 +46,10 @@ const ZONE_COLORS = {
     z3: { wash: "rgba(76,127,124,0.11)", edge: "rgba(53,96,94,0.26)", dot: "#35605e" },
     z4: { wash: "rgba(155,100,128,0.10)", edge: "rgba(124,74,99,0.25)", dot: "#7c4a63" },
     z5: { wash: "rgba(211,168,95,0.11)", edge: "rgba(178,139,69,0.26)", dot: "#b28b45" },
+    tz0: { wash: "rgba(201,138,109,0.11)", edge: "rgba(183,120,90,0.26)", dot: "#b9785a" },
+    tz1: { wash: "rgba(77,110,134,0.12)", edge: "rgba(77,110,134,0.28)", dot: "#4d6e86" },
+    tz2: { wash: "rgba(126,139,78,0.11)", edge: "rgba(97,108,58,0.26)", dot: "#616c3a" },
+    tz3: { wash: "rgba(76,127,124,0.11)", edge: "rgba(53,96,94,0.26)", dot: "#35605e" },
 };
 const GREEN_FILL = "rgba(126,139,78,0.15)";
 const GREEN_STROKE = "rgba(97,108,58,0.34)";

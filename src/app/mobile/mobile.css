@@ -9,6 +9,9 @@
    ============================================================ */
 
 .m-app {
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: clip;
   /* --- 品牌色（人大红） --- */
   --m-red: #ae112a;
   --m-red-pressed: #8f0e23;
@@ -90,6 +93,9 @@ body:has(.m-app) {
 /* ---------- 布局骨架 ---------- */
 
 .m-shell {
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: clip;
   min-height: 100svh;
   background: var(--m-page);
   display: flex;
@@ -454,6 +460,8 @@ body:has(.m-app) {
 
 /* 筛选 chips 横向滚动 */
 .m-chips {
+  width: 100%;
+  max-width: 100vw;
   display: flex;
   gap: 8px;
   overflow-x: auto;

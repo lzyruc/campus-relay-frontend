@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { clearSession, useSession } from "@/lib/auth";
-import { useBackendData } from "@/lib/backend-data";
+import { readBackendState, useBackendData } from "@/lib/backend-data";
 import { authStats } from "@/lib/auth-service";
 import { checkCloseAccount, closeAccount } from "@/lib/account-close";
 import { MSection, MRow } from "../shell";
@@ -21,7 +21,7 @@ export default function MobileSettings() {
   useEffect(() => {
     setLocalRegistered(authStats().localRegistered);
   }, []);
-  const stats = { students: authStats().students, admins: authStats().admins };
+  const stats = readBackendState().stats;
 
   /* 注销状态 —— 依赖 localStorage，必须挂载后再算，避免 hydration mismatch */
   const studentId = user?.role === "admin" ? user?.studentId ?? user?.id : user?.id;

@@ -26,6 +26,7 @@
         <view class="od-hero-top">
           <text class="od-hero-code">{{task.code}}</text>
           <text class="od-hero-tag">{{stateLabel}}</text>
+          <text class="od-hero-tag">{{campusLabel}}</text>
           <text wx:if="{{expired && !ended}}" class="od-hero-tag">已过截止时间</text>
         </view>
         <view class="od-hero-title">{{task.title}}</view>
@@ -83,7 +84,7 @@
       <!-- ============ 地图 ============ -->
       <view class="od-map-wrap">
         <view class="od-map-card">
-          <campus-map pickup-id="{{task.pickupId}}" delivery-id="{{task.deliveryId}}" show-route="{{true}}" compact="{{true}}" />
+          <campus-map campus="{{task.campus || 'zhongguancun'}}" pickup-id="{{task.pickupId}}" delivery-id="{{task.deliveryId}}" show-route="{{true}}" compact="{{true}}" />
         </view>
         <view class="od-map-note">双指捏合可放大缩小，单指拖动可移动地图；地图上的操作不会影响页面上下翻动。</view>
       </view>

@@ -36,6 +36,9 @@ Page({
         stateFilters: config.ORDER_STATE_FILTERS,
         stateFilter: "ALL",
         q: "",
+        /* 校区 */
+        campus: "zhongguancun",
+        campusLabel: "中关村校区",
         /* 视图 */
         view: "list",
         showPanel: false,
@@ -50,6 +53,11 @@ Page({
         showPrivacy: false,
     },
     async onShow() {
+        const campus = wx.getStorageSync("campus-relay.campus") || "zhongguancun";
+        this.setData({
+            campus: campus,
+            campusLabel: campus === "tongzhou" ? "通州校区" : "中关村校区",
+        });
         await refreshData();
         this.refresh();
         applyNav(this);
@@ -58,7 +66,7 @@ Page({
     },
     /** 重新计算筛选结果 */
     refresh() {
-        const all = store.listTasks();
+        const all = store.listTasks().filter((t) => (t.campus || "zhongguancun") === this.data.campus);
         const q = (this.data.q || "").trim().toLowerCase();
         const cat = this.data.category;
         const minReward = this.data.minReward;
@@ -96,7 +104,7 @@ Page({
                 counts[z] = (counts[z] || 0) + 1;
         });
         /* 片区列表 + 计数 */
-        const zones = ZONE_DATA.map((z) => ({
+        const zones = ZONE_DATA.filter((z) => (z.campus || "zhongguancun") === this.data.campus).map((z) => ({
             key: z.key,
             name: z.name,
             count: counts[z.key] || 0,
@@ -133,6 +141,7 @@ Page({
             tags: (t.tags || []).slice(0, 2),
             state: state,
             stateLabel: config.ORDER_STATE_LABEL[state] || state,
+            campusLabel: (t.campus || "zhongguancun") === "tongzhou" ? "通州" : "中关村",
             tone: config.orderStateMobileTone(state),
         };
     },
@@ -149,9 +158,12 @@ Page({
         const loc = LOCATIONS.find((l) => l.id === locationId);
         if (!loc)
             return "";
+        if (loc.zone)
+            return loc.zone;
         let best = "";
         let bestDist = Infinity;
-        ZONE_DATA.forEach((z) => {
+        const campus = loc.campus || "zhongguancun";
+        ZONE_DATA.filter((z) => (z.campus || "zhongguancun") === campus).forEach((z) => {
             const dx = (loc.lon - z.lon) * Math.cos((z.lat * Math.PI) / 180);
             const dy = loc.lat - z.lat;
             const d = dx * dx + dy * dy;
@@ -198,6 +210,25 @@ Page({
     },
     onClosePanel() {
         this.setData({ showPanel: false });
+    },
+    /** 校区切换 */
+    onCampusTap() {
+        const that = this;
+        wx.showActionSheet({
+            itemList: ["中关村校区", "通州校区"],
+            success(res) {
+                const campus = res.tapIndex === 1 ? "tongzhou" : "zhongguancun";
+                try {
+                    wx.setStorageSync("campus-relay.campus", campus);
+                }
+                catch (e) { }
+                that.setData({
+                    campus: campus,
+                    campusLabel: campus === "tongzhou" ? "通州校区" : "中关村校区",
+                    selectedZone: "",
+                }, () => that.refresh());
+            },
+        });
     },
     onToggleView() {
         this.setData({ view: this.data.view === "list" ? "map" : "list" });

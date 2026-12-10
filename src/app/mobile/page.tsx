@@ -18,7 +18,10 @@ import {
   IFood,
 } from "./icons";
 import { NotificationCenter } from "@/components/NotificationCenter";
-import { OPEN_TASKS, getLocation, searchLocations, type CampusLocation } from "@/lib/campus";
+import { tasksOfCampus, getLocation, searchLocations, type CampusLocation, type RelayTask } from "@/lib/campus";
+import { CampusSwitcher } from "@/components/CampusSwitcher";
+import { CampusTag } from "@/components/CampusTag";
+import { useCampus } from "@/lib/use-campus";
 import { useCurrentAccount } from "@/lib/use-current-account";
 import { useLiveOps } from "@/lib/live-ops";
 import { useSession } from "@/lib/auth";
@@ -38,6 +41,7 @@ import {
   type ServiceMode,
 } from "@/lib/service-modes";
 import { MPolicySheet } from "./policy-sheet";
+import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
 
 /* ============================================================
    手机端首页 —— 微信小程序风格（人大红）
@@ -61,6 +65,7 @@ const SHORTCUT_ICONS: Record<string, React.ReactNode> = {
 
 export default function MobileHome() {
   const router = useRouter();
+  const [campus] = useCampus();
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("全部");
   const [service, setService] = useState<ServiceMode>("pickup");
@@ -78,12 +83,12 @@ export default function MobileHome() {
   /* 首页取/送地点 —— 选择后直接带进发布页 */
   const pickupQuery = picker === "pickup" ? q : "";
   const pickupResults = useMemo(
-    () => (picker === "pickup" && pickupQuery ? searchLocations(pickupQuery).slice(0, 8) : []),
+    () => (picker === "pickup" && pickupQuery ? searchLocations(pickupQuery, campus).slice(0, 8) : []),
     [picker, pickupQuery],
   );
   const deliveryQuery = picker === "delivery" ? q : "";
   const deliveryResults = useMemo(
-    () => (picker === "delivery" && deliveryQuery ? searchLocations(deliveryQuery).slice(0, 8) : []),
+    () => (picker === "delivery" && deliveryQuery ? searchLocations(deliveryQuery, campus).slice(0, 8) : []),
     [picker, deliveryQuery],
   );
 
@@ -94,11 +99,13 @@ export default function MobileHome() {
     if (category) params.set("category", category);
     if (errand) params.set("errandType", errand);
     params.set("service", service);
+    params.set("campus", campus);
     router.push(`/mobile/publish${params.toString() ? `?${params}` : ""}`);
   };
 
   return (
     <>
+      <PwaInstallPrompt />
       {/* ============ 品牌封面（人大红） ============ */}
       <header className="m-hero">
         <div className="mx-auto max-w-[520px] px-4 pt-3">
@@ -115,31 +122,15 @@ export default function MobileHome() {
                   />
                   <circle cx="25" cy="64" r="8" fill="currentColor" />
                   <circle cx="48" cy="31" r="8" fill="currentColor" />
-                  <circle cx="71" cy="64" r="7" fill="#f3c66b" />
+                  <circle cx="71" cy="64" r="7" fill="currentColor" />
                 </svg>
               </span>
               <span className="text-[16px] font-semibold tracking-tight">校园接力</span>
             </div>
 
             <div className="flex items-center gap-1">
-              {/* 校区选择 */}
-              <button
-                type="button"
-                onClick={() => router.push("/mobile/hall")}
-                className="flex min-h-[36px] items-center gap-1 rounded-full px-2 text-[12.5px] text-white/95"
-              >
-                中国人民大学 · 中关村校区
-                <svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true">
-                  <path
-                    d="m6 9 6 6 6-6"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </button>
+              {/* 校区选择 —— 中关村 / 通州 */}
+              <CampusSwitcher variant="mobile" dark onChange={() => { setPickup(null); setDelivery(null); }} />
               {/* 消息入口 —— 不占底部 Tab，从这里进；带未读角标。
                   点铃铛直接弹出提醒面板；点「消息」文字进入消息页。 */}
               <div className="flex items-center gap-1">
@@ -236,7 +227,9 @@ export default function MobileHome() {
               hint={
                 pickup
                   ? `${pickup.type} · ${pickup.desc || "校内地点"}`
-                  : cfg.pickupPlaceholder
+                  : campus === "tongzhou"
+                    ? "例如：远见公寓、公共教学区"
+                    : cfg.pickupPlaceholder
               }
               active={picker === "pickup"}
               onClick={() => {
@@ -250,7 +243,9 @@ export default function MobileHome() {
               hint={
                 delivery
                   ? `${delivery.type} · ${delivery.desc || "校内目的地"}`
-                  : cfg.deliveryPlaceholder
+                  : campus === "tongzhou"
+                    ? "例如：综合服务中心、图书馆"
+                    : cfg.deliveryPlaceholder
               }
               active={picker === "delivery"}
               onClick={() => {
@@ -371,7 +366,7 @@ export default function MobileHome() {
           </div>
         </div>
 
-        <FeaturedList cat={cat} now={now} />
+        <FeaturedList cat={cat} now={now} campus={campus} />
 
         {/* ---- 规则入口 ---- */}
         <div className="mx-auto max-w-[520px]">
@@ -515,15 +510,15 @@ function Stat({ label, value, accent }: { label: string; value: string; accent?:
 
 /* ---------- 附近待接任务列表 ---------- */
 
-function FeaturedList({ cat, now }: { cat: string; now: Date | null }) {
+function FeaturedList({ cat, now, campus }: { cat: string; now: Date | null; campus: "zhongguancun" | "tongzhou" }) {
   const backendVersion = useBackendData();
   const list = useMemo(() => {
-    return OPEN_TASKS.filter((t) => {
+    return tasksOfCampus(campus).filter((t) => {
       if (orderStateOfTask(t, now) !== "UNACCEPTED") return false;
       if (cat !== "全部" && !t.items.some((i) => i.category === cat)) return false;
       return true;
     }).sort((a, b) => b.reward - a.reward);
-  }, [backendVersion, cat, now]);
+  }, [backendVersion, cat, now, campus]);
 
   /* 首页只做「预览」—— 固定显示前 6 条，其余去「接任务」看，
      避免首页被几百条委托拉得过长。 */
@@ -533,8 +528,12 @@ function FeaturedList({ cat, now }: { cat: string; now: Date | null }) {
   if (list.length === 0) {
     return (
       <div className="m-empty">
-        <div className="m-empty-title">暂时没有匹配的任务</div>
-        <div className="m-empty-sub">换个分类试试，或先发一单自己的委托</div>
+        <div className="m-empty-title">
+          {campus === "tongzhou" ? "通州校区暂时还没有委托" : "暂时没有匹配的任务"}
+        </div>
+        <div className="m-empty-sub">
+          {campus === "tongzhou" ? "通州校区已接入地图，可以先发布第一单" : "换个分类试试，或先发一单自己的委托"}
+        </div>
       </div>
     );
   }
@@ -558,7 +557,7 @@ function FeaturedList({ cat, now }: { cat: string; now: Date | null }) {
 
 /* ---------- 单条任务 ---------- */
 
-function TaskRow({ task, state }: { task: (typeof OPEN_TASKS)[number]; state: OrderState }) {
+function TaskRow({ task, state }: { task: RelayTask; state: OrderState }) {
   const from = getLocation(task.pickupId);
   const to = getLocation(task.deliveryId);
   const itemNames = task.items.map((i) => i.name).join("、");
@@ -572,6 +571,7 @@ function TaskRow({ task, state }: { task: (typeof OPEN_TASKS)[number]; state: Or
             <span className={`m-tag !px-1.5 !py-0 ${orderStateMobileTone(state)}`}>
               {ORDER_STATE_LABEL[state]}
             </span>
+            <CampusTag mini campus={task.campus} />
           </div>
           <div className="m-task-route">
             <span className="truncate">{from?.name ?? "—"}</span>
